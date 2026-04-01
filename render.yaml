@@ -1,0 +1,30 @@
+# Render Blueprint for Abhishek Dairy Mart Backend
+# Commit to repo root (https://github.com/Vivek2520/abhishek-dairy-mart),
+# then Render Dashboard → New+ → Blueprint
+
+services:
+  # Backend API Service
+  - type: web
+    name: abhishek-dairy-mart-backend
+    env: node
+    rootDir: ./backend
+    plan: starter
+    buildCommand: npm install
+    startCommand: node src/server-safe.js
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGINS
+        value: https://abhishek-dairy-mart.onrender.com,http://localhost:3000,https://your-custom-domain.com
+      - key: PORT
+        value: 10000
+
+    healthCheckPath: /api/health
+    healthCheckTimeout: 30s
+    autoDeploy: true
+
+  # Optional: Add database service here later
+  # - type: mysql
+  #   name: abhishek-dairy-db
+  #   plan: starter

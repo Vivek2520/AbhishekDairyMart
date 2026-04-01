@@ -75,6 +75,7 @@ class ProductCardRenderer {
         const name = this.escapeHtml(product.name);
         const description = product.description ? this.escapeHtml(product.description) : '';
         const mrpDisplay = product.mrp ? `<span class="text-sm text-gray-400 line-through ml-2">₹${product.mrp}</span>` : '';
+        const category = product.category_name ? this.escapeHtml(product.category_name) : this.escapeHtml(product.category || 'Store Pick');
         
         // Handle custom attributes if present
         let customAttrsHTML = '';
@@ -89,31 +90,38 @@ class ProductCardRenderer {
         }
 
         return `
-            <div class="bg-white rounded-2xl shadow-lg overflow-hidden card-hover fade-in" 
+            <div class="group overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl" 
                  style="animation-delay: ${index * 0.05}s"
                  data-product-id="${product.id}">
-                <div class="relative h-48 overflow-hidden">
+                <div class="relative h-52 overflow-hidden bg-slate-100">
                     <img src="${product.image}" 
                          alt="${name}" 
-                         class="w-full h-full object-cover" 
+                         class="h-full w-full object-cover transition duration-500 group-hover:scale-105" 
                          loading="lazy" 
                          onerror="this.src='https://placehold.co/300x300?text=Product'">
-                    <div class="absolute top-4 right-4 ${stock.bg} ${stock.text} text-xs font-bold px-3 py-1 rounded-full">
+                    <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/40 to-transparent"></div>
+                    <div class="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-600 shadow-sm">
+                        ${category}
+                    </div>
+                    <div class="absolute right-4 top-4 ${stock.bg} ${stock.text} rounded-full px-3 py-1 text-xs font-bold shadow-sm">
                         ${stock.label}
                     </div>
                 </div>
-                <div class="p-6">
-                    <h3 class="font-bold text-gray-800 text-lg mb-1 line-clamp-2">${name}</h3>
-                    ${description ? `<p class="text-sm text-gray-500 mb-2 line-clamp-1">${description}</p>` : ''}
+                <div class="space-y-4 p-5">
+                    <div class="space-y-2">
+                        <h3 class="line-clamp-2 text-lg font-semibold text-slate-900">${name}</h3>
+                        ${description ? `<p class="line-clamp-2 text-sm leading-6 text-slate-500">${description}</p>` : '<p class="text-sm text-slate-400">Fresh delivery-ready store favorite.</p>'}
+                    </div>
                     ${customAttrsHTML}
-                    <div class="flex justify-between items-center mt-4">
-                        <div>
-                            <span class="text-2xl font-bold text-blue-600">${priceDisplay}</span>${mrpDisplay}
+                    <div class="flex items-end justify-between gap-4">
+                        <div class="min-w-0">
+                            <span class="text-2xl font-bold text-emerald-600">${priceDisplay}</span>${mrpDisplay}
+                            <p class="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-slate-400">Ready for quick order</p>
                         </div>
-                        <button class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition" 
+                        <button class="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-slate-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-600 hover:shadow-lg hover:shadow-emerald-600/20" 
                                 onclick="window.productActions.addToCart(${product.id})"
                                 aria-label="Add ${name} to cart">
-                            <i class="fas fa-shopping-cart mr-2"></i>Add
+                            <i class="fa-solid fa-cart-shopping"></i><span>Add</span>
                         </button>
                     </div>
                 </div>

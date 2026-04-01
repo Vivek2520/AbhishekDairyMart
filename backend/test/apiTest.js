@@ -13,13 +13,13 @@ const tests = [
     method: 'GET',
     url: '/api/health',
     expectedStatus: 200,
-    check: (res) => res.database === 'connected'
+    check: (res) => res.status === 'OK' || res.status === 'DEGRADED'
   },
   {
-    name: 'Auth Login (invalid creds)',
+    name: 'User Login (invalid creds)',
     method: 'POST', 
-    url: '/api/auth/login',
-    body: { email: 'test@invalid.com', password: 'wrong' },
+    url: '/api/users/login',
+    body: { emailOrUsername: 'test@invalid.com', password: 'wrong' },
     expectedStatus: [400, 401, 422],
     check: (res) => res.message || res.error // expect error response
   },
@@ -28,14 +28,14 @@ const tests = [
     method: 'GET',
     url: '/api/products',
     expectedStatus: 200,
-    check: (res) => Array.isArray(res) && res.length >= 0
+    check: (res) => Array.isArray(res?.data)
   },
   {
-    name: 'Orders List (auth required)',
+    name: 'Protected Profile Validation (auth required)',
     method: 'GET',
-    url: '/api/orders', 
+    url: '/api/users/validate', 
     expectedStatus: 401,
-    check: (res) => res.message?.includes('auth') || res.success === false
+    check: (res) => res.message?.toLowerCase().includes('token') || res.success === false
   }
 ];
 

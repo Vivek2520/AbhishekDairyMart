@@ -5,7 +5,53 @@
  * @module config/initDb
  */
 
+const fs = require('fs').promises;
+const path = require('path');
 const db = require('./db');
+const { seedProducts, getProductsCount } = require('../utils/loadSeedData');
+
+const ADMIN_SEED_PATH = path.resolve(__dirname, '../../../database/seeds/admins.json');
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
+function buildUsernameFromEmail(email) {
+    return String(email || '')
+        .toLowerCase()
+        .trim()
+        .split('@')[0]
+        .replace(/[^a-z0-9._-]/g, '')
+        .slice(0, 100) || null;
+}
+
+async function loadSeedAdmin() {
+    try {
+        const bcrypt = require('bcryptjs');
+        const raw = await fs.readFile(ADMIN_SEED_PATH, 'utf8');
+        const admins = JSON.parse(raw);
+        const seedAdmin = Array.isArray(admins)
+            ? admins.find((admin) => admin && admin.email && admin.password)
+            : null;
+
+        if (!seedAdmin) {
+            return null;
+        }
+
+        const password = String(seedAdmin.password || '');
+
+        return {
+            name: String(seedAdmin.name || 'Admin').trim() || 'Admin',
+            username: buildUsernameFromEmail(seedAdmin.email),
+            email: String(seedAdmin.email || '').toLowerCase().trim(),
+            phone: seedAdmin.phone ? String(seedAdmin.phone).trim() : null,
+            password: BCRYPT_HASH_PATTERN.test(password)
+                ? password
+                : await bcrypt.hash(password, 12),
+            lastLogin: seedAdmin.lastLogin ? new Date(seedAdmin.lastLogin) : null
+        };
+    } catch (error) {
+        console.warn(`[DB] Admin seed unavailable: ${error.message}`);
+        return null;
+    }
+}
 
 /**
  * Initialize all database tables
@@ -19,9 +65,12 @@ const initializeDatabase = async () => {
             CREATE TABLE IF NOT EXISTS users (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 name VARCHAR(100) NOT NULL,
+                username VARCHAR(100),
                 email VARCHAR(150) NOT NULL UNIQUE,
                 phone VARCHAR(20),
                 password VARCHAR(255) NOT NULL,
+                password_reset_token VARCHAR(64) NULL,
+                password_reset_expires_at DATETIME NULL,
                 role ENUM('user', 'admin') DEFAULT 'user',
                 is_email_verified BOOLEAN DEFAULT FALSE,
                 is_active BOOLEAN DEFAULT TRUE,
@@ -29,10 +78,67 @@ const initializeDatabase = async () => {
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 last_login TIMESTAMP NULL,
                 INDEX idx_email (email),
+                INDEX idx_username (username),
                 INDEX idx_role (role)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
         console.log('[DB] ✓ Users table ready');
+
+        // Backward-compatible migrations for older users table variants.
+        // Some historical schemas did not include these columns, which breaks signup/login writes.
+        const ensureUsersColumn = async (columnName, definitionSql) => {
+            try {
+                const [rows] = await db.execute(
+                    `SELECT COLUMN_NAME
+                     FROM INFORMATION_SCHEMA.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE()
+                       AND TABLE_NAME = 'users'
+                       AND COLUMN_NAME = ?`,
+                    [columnName]
+                );
+                if (rows.length === 0) {
+                    console.log(`[DB] Adding missing users.${columnName} column...`);
+                    await db.execute(`ALTER TABLE \`users\` ADD COLUMN ${definitionSql}`);
+                    console.log(`[DB] ✓ Added missing users.${columnName} column`);
+                    
+                    // Verify addition
+                    const [verifyRows] = await db.execute(
+                        `SELECT COLUMN_NAME
+                         FROM INFORMATION_SCHEMA.COLUMNS
+                         WHERE TABLE_SCHEMA = DATABASE()
+                           AND TABLE_NAME = 'users'
+                           AND COLUMN_NAME = ?`,
+                        [columnName]
+                    );
+                    if (verifyRows.length > 0) {
+                        console.log(`[DB] ✓ Verified: users.${columnName} column exists`);
+                    }
+                } else {
+                    console.log(`[DB] ✓ users.${columnName} column already exists`);
+                }
+            } catch (error) {
+                console.error(`[DB] ❌ Failed to ensure users.${columnName}:`, error.message);
+                console.error(`[DB] SQL attempted: ALTER TABLE \`users\` ADD COLUMN ${definitionSql}`);
+                // Continue with other columns - don't fail entire init
+            }
+        };
+
+        await ensureUsersColumn('username', '`username` VARCHAR(100) NULL AFTER `name`');
+        await ensureUsersColumn('password_reset_token', '`password_reset_token` VARCHAR(64) NULL AFTER `password`');
+        await ensureUsersColumn('password_reset_expires_at', '`password_reset_expires_at` DATETIME NULL AFTER `password_reset_token`');
+        await ensureUsersColumn('role', '`role` ENUM(\'user\', \'admin\') DEFAULT \'user\' AFTER `password`');
+        await ensureUsersColumn('is_email_verified', '`is_email_verified` BOOLEAN DEFAULT FALSE AFTER `role`');
+        await ensureUsersColumn('is_active', '`is_active` BOOLEAN DEFAULT TRUE AFTER `is_email_verified`');
+        await ensureUsersColumn('last_login', '`last_login` TIMESTAMP NULL AFTER `updated_at`');
+
+        // Backfill username for existing rows so username login works consistently.
+        await db.execute(`
+            UPDATE users
+            SET username = LOWER(SUBSTRING_INDEX(email, '@', 1))
+            WHERE (username IS NULL OR username = '')
+              AND email IS NOT NULL
+              AND email <> ''
+        `);
 
         // Create categories table
         await db.execute(`
@@ -108,6 +214,33 @@ const initializeDatabase = async () => {
         `);
         console.log('[DB] ✓ Orders table ready');
 
+        const ensureOrdersColumn = async (columnName, definitionSql) => {
+            try {
+                const [rows] = await db.execute(`
+                    SELECT COUNT(*) as count
+                    FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND TABLE_NAME = 'orders'
+                      AND COLUMN_NAME = ?
+                `, [columnName]);
+
+                if (rows[0].count === 0) {
+                    await db.execute(`ALTER TABLE orders ADD COLUMN ${definitionSql}`);
+                    console.log(`[DB] ✓ orders.${columnName} column added`);
+                } else {
+                    console.log(`[DB] ✓ orders.${columnName} column already exists`);
+                }
+            } catch (error) {
+                console.error(`[DB] Failed to ensure orders.${columnName}:`, error.message);
+                console.error(`[DB] SQL attempted: ALTER TABLE \`orders\` ADD COLUMN ${definitionSql}`);
+            }
+        };
+
+        await ensureOrdersColumn('discount_amount', '`discount_amount` DECIMAL(10, 2) DEFAULT 0 AFTER `total_amount`');
+        await ensureOrdersColumn('tax_amount', '`tax_amount` DECIMAL(10, 2) DEFAULT 0 AFTER `discount_amount`');
+        await ensureOrdersColumn('shipping_charge', '`shipping_charge` DECIMAL(10, 2) DEFAULT 0 AFTER `tax_amount`');
+        await ensureOrdersColumn('coupon_code', '`coupon_code` VARCHAR(20) NULL AFTER `shipping_charge`');
+
         // Create coupons table
         await db.execute(`
             CREATE TABLE IF NOT EXISTS coupons (
@@ -169,6 +302,21 @@ const initializeDatabase = async () => {
         `);
         console.log('[DB] ✓ Addresses table ready');
 
+        await db.execute(`
+            CREATE TABLE IF NOT EXISTS wishlists (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                product_id INT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+                UNIQUE KEY unique_wishlist_item (user_id, product_id),
+                INDEX idx_wishlist_user (user_id),
+                INDEX idx_wishlist_product (product_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log('[DB] ✓ Wishlists table ready');
+
         // Create admin_logs table
         await db.execute(`
             CREATE TABLE IF NOT EXISTS admin_logs (
@@ -206,6 +354,20 @@ const initializeDatabase = async () => {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
         console.log('[DB] ✓ Inventory logs table ready');
+        // Create email_verifications table
+        await db.execute(`
+            CREATE TABLE IF NOT EXISTS email_verifications (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                email VARCHAR(255) NOT NULL,
+                otp VARCHAR(6) NOT NULL,
+                expires_at DATETIME NOT NULL,
+                verified BOOLEAN DEFAULT FALSE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_email (email),
+                INDEX idx_expires (expires_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log('[DB] Email verifications table ready');
 
         // Create settings table
         await db.execute(`
@@ -221,22 +383,58 @@ const initializeDatabase = async () => {
 
         // Insert default admin if not exists (only first time)
         const bcrypt = require('bcryptjs');
-        const adminPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'Vivek@2029';
-        const adminEmail = process.env.ADMIN_EMAIL || 'Shahvivekkumar25@gmail.com';
-        if (!adminPassword) {
-          console.log('[DB] ⚠️ ADMIN_DEFAULT_PASSWORD not set in .env - skipping default admin creation');
+        const [existingAdmins] = await db.execute('SELECT id FROM users WHERE role = "admin" LIMIT 1');
+        if (existingAdmins.length === 0) {
+            if (process.env.ADMIN_EMAIL && process.env.ADMIN_DEFAULT_PASSWORD) {
+                const defaultPassword = await bcrypt.hash(process.env.ADMIN_DEFAULT_PASSWORD, 12);
+                await db.execute(`
+                    INSERT INTO users (name, username, email, phone, password, role, is_email_verified)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                `, [
+                    'Admin',
+                    buildUsernameFromEmail(process.env.ADMIN_EMAIL),
+                    process.env.ADMIN_EMAIL.toLowerCase(),
+                    '9876543210',
+                    defaultPassword,
+                    'admin',
+                    true
+                ]);
+                console.log('[DB] ✓ Default admin created from environment');
+            } else {
+                const seedAdmin = await loadSeedAdmin();
+                if (seedAdmin) {
+                    await db.execute(`
+                        INSERT INTO users (
+                            name,
+                            username,
+                            email,
+                            phone,
+                            password,
+                            role,
+                            is_email_verified,
+                            is_active,
+                            last_login
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    `, [
+                        seedAdmin.name,
+                        seedAdmin.username,
+                        seedAdmin.email,
+                        seedAdmin.phone,
+                        seedAdmin.password,
+                        'admin',
+                        true,
+                        true,
+                        seedAdmin.lastLogin && !Number.isNaN(seedAdmin.lastLogin.getTime())
+                            ? seedAdmin.lastLogin
+                            : null
+                    ]);
+                    console.log('[DB] ✓ Admin created from seed data');
+                } else {
+                    console.log('[DB] Admin seed skipped; set ADMIN_EMAIL and ADMIN_DEFAULT_PASSWORD to auto-create one');
+                }
+            }
         } else {
-          const [existingAdmins] = await db.execute('SELECT id FROM users WHERE role = "admin" LIMIT 1');
-          if (existingAdmins.length === 0) {
-            const defaultPassword = await bcrypt.hash(adminPassword, 12);
-            await db.execute(`
-              INSERT INTO users (name, email, phone, password, role, is_email_verified)
-              VALUES (?, ?, ?, ?, ?, ?)
-            `, ['Admin', adminEmail, '9876543210', defaultPassword, 'admin', true]);
-            console.log('[DB] ✓ Default admin created with email: ' + adminEmail + ' (change password immediately!)');
-          } else {
             console.log('[DB] ✓ Admin already exists - skipped creation');
-          }
         }
 
         // Insert default categories if not exists
@@ -267,6 +465,14 @@ const initializeDatabase = async () => {
                 ('currency', 'INR')
             `);
             console.log('[DB] ✓ Default settings inserted');
+        }
+
+        const productsCount = await getProductsCount();
+        if (productsCount === 0) {
+            const seededProducts = await seedProducts();
+            console.log(`[DB] Seeded ${seededProducts} products into MySQL`);
+        } else {
+            console.log(`[DB] ✓ Products already present (${productsCount})`);
         }
 
         console.log('[DB] ✅ Database initialization complete!\n');

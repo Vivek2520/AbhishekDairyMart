@@ -1,0 +1,1 @@
+- [x] 1. Edit frontend/public/signup.html ✓ - Added benefits section, profile pic/address fields, dairy theme BG, ARIA

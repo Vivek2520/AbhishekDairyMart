@@ -34,6 +34,13 @@
                 <div><span class="font-semibold text-slate-700">Phone:</span> <span id="profilePhone">-</span></div>
                 <div><span class="font-semibold text-slate-700">Email Verification:</span> <span
                         id="profileVerified">-</span></div>
+                <div id="verifyEmailAction" class="hidden col-span-2 mt-3">
+                    <button id="verifyEmailBtn"
+                        class="bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-5 py-2 text-sm transition-all">
+                        Send Email OTP
+                    </button>
+                    <p class="text-xs text-slate-600 mt-1 ml-1">Check inbox or spam for the verification OTP.</p>
+                </div>
             </div>
         </section>
 
@@ -43,7 +50,8 @@
         </section>
     </main>
 
-    <script type="module" src="/public/js/authPages.js"></script>
+    <script defer src="assets/js/runtimeConfig.js"></script>
+    <script type="module" src="assets/js/authPages.js"></script>
 </body>
 
 </html>

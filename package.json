@@ -2,12 +2,14 @@
   "name": "abhishek-dairy-store",
   "version": "2.0.0",
   "description": "Abhishek Dairy & General Store - E-commerce API Server",
-  "main": "src/server.js",
+  "main": "backend/src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "lint": "eslint src/",
-    "format": "prettier --write src/**/*.js"
+    "start": "node backend/src/server.js",
+    "dev": "node backend/src/server.js",
+    "dev:watch": "nodemon backend/src/server.js",
+    "db:reset": "node scripts/reset-database.js",
+    "lint": "eslint backend/src/",
+    "format": "prettier --write backend/src/**/*.js"
   },
   "keywords": [
     "e-commerce",
@@ -18,22 +20,18 @@
   "author": "Abhishek Dairy & General Store",
   "license": "MIT",
   "dependencies": {
-    "async-mutex": "^0.3.2",
     "bcryptjs": "^2.4.3",
-    "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
-    "dotenv": "^16.3.1",
-    "exceljs": "^4.4.0",
+    "dotenv": "^16.6.1",
     "express": "^4.18.2",
     "express-rate-limit": "^7.1.5",
     "express-validator": "^7.0.1",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "node-cron": "^3.0.2",
-    "nodemailer": "^6.9.4",
-    "pg": "^8.11.1",
-    "uuid": "^9.0.1"
+    "mysql2": "^3.20.0",
+    "nodemailer": "^8.0.4",
+    "otp-generator": "^4.0.1"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"

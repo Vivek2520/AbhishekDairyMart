@@ -1,163 +1,494 @@
-/**
- * Coupon Service
- * Provides validation and usage tracking for coupons that are created via
- * the admin dashboard. This module is used by both customer-facing endpoints
- * and the admin APIs.
- *
- * The data format is stored in `data/coupons.json`. When a coupon is applied or
- * used, the `usageCount` is incremented and an optional per-user counter is
- * maintained in `usageByUser` (an object mapping userId -> count).
- *
- * @module services/couponService
- */
+const db = require('../config/db');
+const jsonDataService = require('./jsonDataService');
 
-const fs = require('fs');
-const path = require('path');
-const { config } = require('../config');
-const { AppError, badRequest } = require('../utils/AppError');
-const productService = require('./productService');
+const jsonCouponsDB = jsonDataService.coupons;
+let jsonCouponsReadyPromise = null;
 
-// ==========================================================================
-// Helper functions for loading / saving coupons
-// ==========================================================================
+function createHttpError(statusCode, message) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
 
-const getCouponsFilePath = () => {
-    return path.join(config.paths.dataDir, 'coupons.json');
+const normalizeBoolean = (value) => value === true || value === 1 || value === '1' || value === 'true';
+
+const isDbUnavailable = (error) => {
+  const message = String(error?.message || '').toLowerCase();
+  const code = String(error?.code || '').toLowerCase();
+
+  return (
+    code === 'etimedout' ||
+    code === 'econnrefused' ||
+    code === 'ehostunreach' ||
+    code === 'enotfound' ||
+    code === 'er_no_such_table' ||
+    message.includes('timeout') ||
+    message.includes('connection') ||
+    message.includes('pool is closed') ||
+    message.includes('too many connections') ||
+    message.includes("doesn't exist")
+  );
 };
 
-function loadCoupons() {
-    const filePath = getCouponsFilePath();
-    try {
-        if (!fs.existsSync(filePath)) {
-            return [];
-        }
-        const raw = fs.readFileSync(filePath, 'utf8');
-        return JSON.parse(raw) || [];
-    } catch (err) {
-        console.error('[couponService] failed to load coupons:', err.message);
-        throw new AppError('Failed to load coupons', 500, 'DataError');
-    }
+async function ensureJsonCouponsReady() {
+  if (!jsonCouponsReadyPromise) {
+    jsonCouponsReadyPromise = jsonCouponsDB.init().catch((error) => {
+      jsonCouponsReadyPromise = null;
+      throw error;
+    });
+  }
+
+  await jsonCouponsReadyPromise;
 }
 
-function saveCoupons(coupons) {
-    const filePath = getCouponsFilePath();
-    try {
-        fs.writeFileSync(filePath, JSON.stringify(coupons, null, 2), 'utf8');
-    } catch (err) {
-        console.error('[couponService] failed to save coupons:', err.message);
-        throw new AppError('Failed to save coupons', 500, 'DataError');
+async function withCouponFallback(primaryAction, fallbackAction) {
+  if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    await ensureJsonCouponsReady();
+    return fallbackAction();
+  }
+
+  try {
+    return await primaryAction();
+  } catch (error) {
+    if (!isDbUnavailable(error)) {
+      throw error;
     }
+
+    await ensureJsonCouponsReady();
+    return fallbackAction();
+  }
 }
 
-// ==========================================================================
-// Core business logic
-// ==========================================================================
-
-function findCouponByCode(code) {
-    if (!code) return null;
-    const coupons = loadCoupons();
-    return coupons.find(c => c.code.toUpperCase() === String(code).toUpperCase()) || null;
+function parseDateValue(value) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/**
- * Validate a coupon against a cart.
- *
- * @param {string} code - Coupon code entered by customer
- * @param {number} cartTotal - Current cart subtotal (before delivery/discount)
- * @param {Array} items - Cart items array, each { productId, price, quantity }
- * @param {string} [userId] - Optional user id (for per-user limits)
- *
- * @returns {{ discount: number, newTotal: number, coupon: Object }}
- * @throws {AppError} if coupon is invalid or cannot be applied.
- */
-function validateCoupon(code, cartTotal, items = [], userId = null) {
-    const coupon = findCouponByCode(code);
-    if (!coupon) {
-        throw badRequest('Coupon not found');
-    }
-    if (coupon.status !== 'active') {
-        throw badRequest('Coupon is not active');
-    }
-    if (coupon.expiryDate && new Date(coupon.expiryDate) < new Date()) {
-        throw badRequest('Coupon has expired');
-    }
-    if (coupon.minimumOrderAmount && cartTotal < coupon.minimumOrderAmount) {
-        throw badRequest(`Minimum order amount for this coupon is ₹${coupon.minimumOrderAmount}`);
-    }
-    if (coupon.maximumOrderAmount && cartTotal > coupon.maximumOrderAmount) {
-        throw badRequest(`Cart exceeds maximum allowed for this coupon`);
-    }
-    if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
-        throw badRequest('Coupon usage limit reached');
-    }
-    if (coupon.perUserLimit && userId) {
-        const byUser = coupon.usageByUser || {};
-        const used = byUser[userId] || 0;
-        if (used >= coupon.perUserLimit) {
-            throw badRequest('You have already used this coupon');
-        }
-    }
-
-    // check applicability to products or categories
-    if (coupon.applicableProducts && coupon.applicableProducts.length > 0) {
-        const matches = items.some(i => coupon.applicableProducts.includes(i.productId));
-        if (!matches) {
-            throw badRequest('Coupon not valid for selected products');
-        }
-    }
-    if (coupon.applicableCategories && coupon.applicableCategories.length > 0) {
-        const products = productService.loadProducts();
-        const matches = items.some(i => {
-            const p = productService.findProductById(products, i.productId);
-            return p && coupon.applicableCategories.includes(p.category);
-        });
-        if (!matches) {
-            throw badRequest('Coupon not valid for selected categories');
-        }
-    }
-
-    // compute discount
-    let discount = 0;
-    if (coupon.discountType === 'percentage') {
-        discount = cartTotal * (coupon.discountValue / 100);
-    } else {
-        discount = coupon.discountValue;
-    }
-    if (coupon.maximumDiscount && discount > coupon.maximumDiscount) {
-        discount = coupon.maximumDiscount;
-    }
-    discount = parseFloat(discount.toFixed(2));
-
-    const newTotal = parseFloat((cartTotal - discount).toFixed(2));
-
-    return { discount, newTotal, coupon };
+function compareNewestFirst(a, b) {
+  const first = parseDateValue(a?.created_at || a?.createdAt || a?.updated_at || a?.updatedAt)?.getTime() || 0;
+  const second = parseDateValue(b?.created_at || b?.createdAt || b?.updated_at || b?.updatedAt)?.getTime() || 0;
+  return second - first;
 }
 
-/**
- * Record that a coupon has been used. This updates global and per-user counters.
- *
- * @param {string} code
- * @param {string} [userId]
- */
-function recordUsage(code, userId = null) {
-    const coupons = loadCoupons();
-    const idx = coupons.findIndex(c => c.code.toUpperCase() === String(code).toUpperCase());
-    if (idx === -1) return;
-    const coupon = coupons[idx];
+function normalizeCouponRecord(coupon = {}) {
+  return {
+    id: Number(coupon.id || 0),
+    code: String(coupon.code || '').trim().toUpperCase(),
+    type: String(coupon.type || 'fixed').trim().toLowerCase() === 'percentage' ? 'percentage' : 'fixed',
+    value: Number(coupon.value || 0),
+    min_order_amount: Number(coupon.min_order_amount ?? coupon.minOrder ?? 0),
+    usage_limit: coupon.usage_limit == null || coupon.usage_limit === '' ? null : Number(coupon.usage_limit),
+    usage_count: Number(coupon.usage_count ?? coupon.usageCount ?? 0),
+    expiry_date: coupon.expiry_date || coupon.expiry || null,
+    is_active: normalizeBoolean(coupon.is_active ?? (coupon.status === 'active')),
+    created_at: coupon.created_at || coupon.createdAt || null,
+    updated_at: coupon.updated_at || coupon.updatedAt || null
+  };
+}
 
-    coupon.usageCount = (coupon.usageCount || 0) + 1;
-    if (userId) {
-        coupon.usageByUser = coupon.usageByUser || {};
-        coupon.usageByUser[userId] = (coupon.usageByUser[userId] || 0) + 1;
+function sortCoupons(coupons = []) {
+  return [...coupons]
+    .map(normalizeCouponRecord)
+    .sort((a, b) => {
+      const activeDiff = Number(b.is_active) - Number(a.is_active);
+      if (activeDiff !== 0) {
+        return activeDiff;
+      }
+      return compareNewestFirst(a, b);
+    });
+}
+
+function getCouponExpiryEnd(value) {
+  const date = parseDateValue(value);
+  if (!date) return null;
+  date.setHours(23, 59, 59, 999);
+  return date;
+}
+
+function getCouponValidationFailure(coupon, subtotal) {
+  if (!coupon) {
+    return 'Coupon not found.';
+  }
+
+  if (!coupon.is_active) {
+    return 'Coupon is inactive.';
+  }
+
+  const expiry = getCouponExpiryEnd(coupon.expiry_date);
+  if (expiry && expiry.getTime() < Date.now()) {
+    return 'Coupon has expired.';
+  }
+
+  if (coupon.usage_limit != null && coupon.usage_count >= coupon.usage_limit) {
+    return 'Coupon usage limit has been reached.';
+  }
+
+  if (Number(subtotal || 0) < Number(coupon.min_order_amount || 0)) {
+    return `Minimum order amount for ${coupon.code} is Rs.${Math.round(coupon.min_order_amount || 0)}.`;
+  }
+
+  return '';
+}
+
+function computeCouponDiscount(coupon, subtotal) {
+  const normalizedSubtotal = Number(subtotal || 0);
+  if (!coupon || normalizedSubtotal <= 0) {
+    return 0;
+  }
+
+  const rawDiscount = coupon.type === 'percentage'
+    ? (normalizedSubtotal * Number(coupon.value || 0)) / 100
+    : Number(coupon.value || 0);
+
+  return Math.max(0, Math.min(normalizedSubtotal, Number(rawDiscount.toFixed(2))));
+}
+
+async function getCouponByCode(code) {
+  const normalizedCode = String(code || '').trim().toUpperCase();
+  if (!normalizedCode) {
+    return null;
+  }
+
+  const coupon = await withCouponFallback(async () => {
+    const [rows] = await db.execute(
+      `SELECT
+         id,
+         code,
+         type,
+         value,
+         min_order_amount,
+         usage_limit,
+         usage_count,
+         expiry_date,
+         is_active,
+         created_at,
+         updated_at
+       FROM coupons
+       WHERE code = ?
+       LIMIT 1`,
+      [normalizedCode]
+    );
+    return rows[0] || null;
+  }, async () => (
+    jsonCouponsDB.findOneWhere((entry) => String(entry?.code || '').trim().toUpperCase() === normalizedCode) || null
+  ));
+
+  return coupon ? normalizeCouponRecord(coupon) : null;
+}
+
+async function getCouponById(id) {
+  const normalizedId = String(id || '').trim();
+  if (!normalizedId) {
+    return null;
+  }
+
+  const coupon = await withCouponFallback(async () => {
+    const [rows] = await db.execute(
+      `SELECT
+         id,
+         code,
+         type,
+         value,
+         min_order_amount,
+         usage_limit,
+         usage_count,
+         expiry_date,
+         is_active,
+         created_at,
+         updated_at
+       FROM coupons
+       WHERE id = ?
+       LIMIT 1`,
+      [normalizedId]
+    );
+    return rows[0] || null;
+  }, async () => (
+    jsonCouponsDB.findOneWhere((entry) => String(entry?.id ?? '') === normalizedId) || null
+  ));
+
+  return coupon ? normalizeCouponRecord(coupon) : null;
+}
+
+async function listCoupons({ activeOnly = false } = {}) {
+    const coupons = await withCouponFallback(async () => {
+    let query = `
+      SELECT
+        id,
+        code,
+        type,
+        value,
+        min_order_amount,
+        usage_limit,
+        usage_count,
+        expiry_date,
+        is_active,
+        created_at,
+        updated_at
+      FROM coupons
+    `;
+    const params = [];
+
+        if (activeOnly) {
+            query += ' WHERE is_active = TRUE AND (expiry_date IS NULL OR expiry_date >= CURDATE())';
+        }
+
+    query += ' ORDER BY is_active DESC, created_at DESC';
+    const [rows] = await db.execute(query, params);
+    return rows;
+    }, async () => {
+        const all = await jsonCouponsDB.findAll();
+        return activeOnly
+            ? all.filter((entry) => {
+                if (!normalizeBoolean(entry?.is_active ?? (entry?.status === 'active'))) {
+                    return false;
+                }
+                const expiry = getCouponExpiryEnd(entry?.expiry_date || entry?.expiry);
+                return !expiry || expiry.getTime() >= Date.now();
+            })
+            : all;
+    });
+
+  return sortCoupons(coupons);
+}
+
+function normalizeCouponPayload(payload = {}) {
+  const code = String(payload.code || '').trim().toUpperCase();
+  const type = String(payload.type || 'fixed').trim().toLowerCase() === 'percentage' ? 'percentage' : 'fixed';
+  const value = Number(payload.value || 0);
+  const minOrderAmount = Number(payload.min_order_amount ?? payload.minOrder ?? 0);
+  const usageLimit = payload.usage_limit == null || payload.usage_limit === ''
+    ? null
+    : Math.max(0, Math.round(Number(payload.usage_limit)));
+  const expiryDate = String(payload.expiry_date || payload.expiry || '').trim() || null;
+  const isActive = payload.is_active == null
+    ? true
+    : normalizeBoolean(payload.is_active);
+
+  return {
+    code,
+    type,
+    value,
+    min_order_amount: minOrderAmount,
+    usage_limit: usageLimit,
+    expiry_date: expiryDate,
+    is_active: isActive
+  };
+}
+
+function validateCouponPayload(payload) {
+  if (!/^[A-Z0-9_-]{3,20}$/.test(payload.code)) {
+    throw createHttpError(400, 'Coupon code must be 3 to 20 characters and use only letters, numbers, hyphen, or underscore.');
+  }
+
+  if (!['fixed', 'percentage'].includes(payload.type)) {
+    throw createHttpError(400, 'Coupon type must be fixed or percentage.');
+  }
+
+  if (!Number.isFinite(payload.value) || payload.value <= 0) {
+    throw createHttpError(400, 'Coupon value must be greater than 0.');
+  }
+
+  if (payload.type === 'percentage' && payload.value > 100) {
+    throw createHttpError(400, 'Percentage coupons cannot exceed 100%.');
+  }
+
+  if (!Number.isFinite(payload.min_order_amount) || payload.min_order_amount < 0) {
+    throw createHttpError(400, 'Minimum order amount must be 0 or greater.');
+  }
+
+  if (payload.usage_limit != null && (!Number.isInteger(payload.usage_limit) || payload.usage_limit < 0)) {
+    throw createHttpError(400, 'Usage limit must be a whole number.');
+  }
+
+  if (payload.expiry_date) {
+    const parsedExpiry = parseDateValue(payload.expiry_date);
+    if (!parsedExpiry) {
+      throw createHttpError(400, 'Expiry date is invalid.');
     }
-    coupon.updatedAt = new Date().toISOString();
-    coupons[idx] = coupon;
-    saveCoupons(coupons);
+  }
+}
+
+async function ensureCouponCodeAvailable(code, excludeId = null) {
+  const normalizedCode = String(code || '').trim().toUpperCase();
+  if (!normalizedCode) {
+    throw createHttpError(400, 'Coupon code is required.');
+  }
+
+  const existing = await getCouponByCode(normalizedCode);
+  if (existing && String(existing.id) !== String(excludeId || '')) {
+    throw createHttpError(409, 'Coupon code already exists.');
+  }
+}
+
+async function saveCoupon(payload, couponId = null) {
+  const normalizedPayload = normalizeCouponPayload(payload);
+  validateCouponPayload(normalizedPayload);
+  await ensureCouponCodeAvailable(normalizedPayload.code, couponId);
+
+  if (couponId) {
+    const existing = await getCouponById(couponId);
+    if (!existing) {
+      throw createHttpError(404, 'Coupon not found.');
+    }
+  }
+
+  const savedCoupon = await withCouponFallback(async () => {
+    if (couponId) {
+      await db.execute(
+        `UPDATE coupons
+         SET code = ?,
+             type = ?,
+             value = ?,
+             min_order_amount = ?,
+             usage_limit = ?,
+             expiry_date = ?,
+             is_active = ?
+         WHERE id = ?`,
+        [
+          normalizedPayload.code,
+          normalizedPayload.type,
+          normalizedPayload.value,
+          normalizedPayload.min_order_amount,
+          normalizedPayload.usage_limit,
+          normalizedPayload.expiry_date,
+          normalizedPayload.is_active,
+          couponId
+        ]
+      );
+      return getCouponById(couponId);
+    }
+
+    const [result] = await db.execute(
+      `INSERT INTO coupons (code, type, value, min_order_amount, usage_limit, expiry_date, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        normalizedPayload.code,
+        normalizedPayload.type,
+        normalizedPayload.value,
+        normalizedPayload.min_order_amount,
+        normalizedPayload.usage_limit,
+        normalizedPayload.expiry_date,
+        normalizedPayload.is_active
+      ]
+    );
+    return getCouponById(result.insertId);
+  }, async () => {
+    if (couponId) {
+      const existing = await getCouponById(couponId);
+      await jsonCouponsDB.update(existing.id, {
+        code: normalizedPayload.code,
+        type: normalizedPayload.type,
+        value: normalizedPayload.value,
+        min_order_amount: normalizedPayload.min_order_amount,
+        usage_limit: normalizedPayload.usage_limit,
+        expiry_date: normalizedPayload.expiry_date,
+        is_active: normalizedPayload.is_active
+      });
+      return getCouponById(existing.id);
+    }
+
+    const created = await jsonCouponsDB.create({
+      code: normalizedPayload.code,
+      type: normalizedPayload.type,
+      value: normalizedPayload.value,
+      min_order_amount: normalizedPayload.min_order_amount,
+      usage_limit: normalizedPayload.usage_limit,
+      usage_count: 0,
+      expiry_date: normalizedPayload.expiry_date,
+      is_active: normalizedPayload.is_active
+    });
+    return getCouponById(created.id);
+  });
+
+  return normalizeCouponRecord(savedCoupon);
+}
+
+async function updateCouponStatus(couponId, isActive) {
+  const existing = await getCouponById(couponId);
+  if (!existing) {
+    throw createHttpError(404, 'Coupon not found.');
+  }
+
+  const nextActive = normalizeBoolean(isActive);
+  const updated = await withCouponFallback(async () => {
+    await db.execute('UPDATE coupons SET is_active = ? WHERE id = ?', [nextActive, couponId]);
+    return getCouponById(couponId);
+  }, async () => {
+    await jsonCouponsDB.update(existing.id, { is_active: nextActive });
+    return getCouponById(existing.id);
+  });
+
+  return normalizeCouponRecord(updated);
+}
+
+async function deleteCoupon(couponId) {
+  const existing = await getCouponById(couponId);
+  if (!existing) {
+    throw createHttpError(404, 'Coupon not found.');
+  }
+
+  await withCouponFallback(async () => {
+    await db.execute('DELETE FROM coupons WHERE id = ?', [couponId]);
+  }, async () => {
+    await jsonCouponsDB.delete(existing.id);
+  });
+
+  return true;
+}
+
+async function validateCoupon({ code, subtotal }) {
+  const normalizedSubtotal = Math.max(0, Number(subtotal || 0));
+  const coupon = await getCouponByCode(code);
+  const failure = getCouponValidationFailure(coupon, normalizedSubtotal);
+
+  if (failure) {
+    return {
+      success: false,
+      message: failure,
+      coupon: coupon || null,
+      discountAmount: 0
+    };
+  }
+
+  const discountAmount = computeCouponDiscount(coupon, normalizedSubtotal);
+
+  return {
+    success: true,
+    message: `Coupon ${coupon.code} applied successfully.`,
+    coupon,
+    discountAmount
+  };
+}
+
+async function incrementCouponUsage(couponIdOrCode) {
+  const resolvedCoupon = /^[0-9]+$/.test(String(couponIdOrCode || '').trim())
+    ? await getCouponById(couponIdOrCode)
+    : await getCouponByCode(couponIdOrCode);
+
+  if (!resolvedCoupon) {
+    return null;
+  }
+
+  const nextUsage = Number(resolvedCoupon.usage_count || 0) + 1;
+  await withCouponFallback(async () => {
+    await db.execute('UPDATE coupons SET usage_count = ? WHERE id = ?', [nextUsage, resolvedCoupon.id]);
+  }, async () => {
+    await jsonCouponsDB.update(resolvedCoupon.id, { usage_count: nextUsage });
+  });
+
+  return nextUsage;
 }
 
 module.exports = {
-    loadCoupons,
-    findCouponByCode,
-    validateCoupon,
-    recordUsage
+  listCoupons,
+  getCouponById,
+  getCouponByCode,
+  saveCoupon,
+  updateCouponStatus,
+  deleteCoupon,
+  validateCoupon,
+  incrementCouponUsage,
+  normalizeCouponRecord,
+  computeCouponDiscount,
+  createHttpError
 };

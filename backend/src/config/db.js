@@ -1,22 +1,31 @@
-// config/db.js
+// backend/src/config/db.js
 // MySQL connection pool setup using mysql2/promise
-// environment variables se credentials aayenge (.env file)
+// Loads credentials from backend/.env explicitly so import order does not matter.
 
-const mysql = require('mysql2/promise');
-
-const pool = mysql.createPool({
-host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0
+const path = require('path');
+require('dotenv').config({
+  path: path.resolve(__dirname, '../../.env'),
+  override: true
 });
 
-// optional: pool error handler
+const mysql = require('mysql2/promise');
+let databaseAvailable = null;
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || 'localhost',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'mywebsite_db',
+  connectTimeout: 5000,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
+});
+
+// Optional: pool error handler
 pool.on('error', (err) => {
-    console.error('MySQL pool error', err);
+  console.error('MySQL pool error:', err);
+  databaseAvailable = false;
 });
 
 // Test database connection on startup (with 5s timeout)
@@ -27,28 +36,41 @@ async function testDatabaseConnection() {
 
   try {
     await Promise.race([pool.query('SELECT 1'), timeoutPromise]);
-    console.log('[DB] Database connection successful');
+    databaseAvailable = true;
+    console.log('[DB] ✅ Database connection successful');
     return true;
   } catch (error) {
-    console.error('[DB] Database connection failed:', error.message);
+    databaseAvailable = false;
+    console.error('[DB] ❌ Database connection failed:', error.message);
     if (process.env.NODE_ENV === 'production') {
       console.error('[DB] Production mode: Terminating server due to DB failure');
       process.exit(1);
     }
-    throw error;
+    return false;
   }
 }
 
 // Quick health check for /api/health
 async function checkDatabaseHealth() {
   try {
-    await pool.query('SELECT 1');
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Database health check timeout (3s)')), 3000)
+    );
+    await Promise.race([pool.query('SELECT 1'), timeoutPromise]);
+    databaseAvailable = true;
     return true;
   } catch {
+    databaseAvailable = false;
     return false;
   }
+}
+
+function isDatabaseAvailable() {
+  return databaseAvailable === true;
 }
 
 module.exports = pool;
 module.exports.testDatabaseConnection = testDatabaseConnection;
 module.exports.checkDatabaseHealth = checkDatabaseHealth;
+module.exports.isDatabaseAvailable = isDatabaseAvailable;
+

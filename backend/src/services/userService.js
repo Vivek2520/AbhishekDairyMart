@@ -1,721 +1,1249 @@
 /**
  * User Service
- * Handles customer auth/profile persistence and security workflows.
+ * Uses MySQL when available and falls back to JSON storage when the DB is offline.
  */
 
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { v4: uuidv4 } = require('uuid');
-const { config } = require('../config');
+const crypto = require('crypto');
+const nodemailer = require('nodemailer');
+const db = require('../config/db');
+const dbService = require('./dbService');
+const jsonDataService = require('./jsonDataService');
+const otpService = require('./otpService');
+const { sendMail } = require('../utils/mailer');
 const { AppError } = require('../utils/AppError');
-const { addOrUpdateUser } = require('../utils/excelExporter');
 
-const EMAIL_OTP_TTL_MINUTES = Number(process.env.EMAIL_OTP_TTL_MINUTES || 10);
-const PASSWORD_RESET_TTL_MS = 24 * 60 * 60 * 1000;
+const usersDB = dbService.users;
+const emailVerificationsDB = dbService.emailVerifications;
+const jsonUsersDB = jsonDataService.users;
+const jsonEmailVerificationsDB = jsonDataService.emailVerifications;
+const jsonProductsDB = jsonDataService.products;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 
-const getUsersFilePath = () => {
-    const dataPath = path.join(config.paths.dataDir, 'data', 'users.json');
-    const legacyPath = path.join(config.paths.dataDir, 'users.json');
+let jsonUsersReadyPromise = null;
+let jsonEmailVerificationsReadyPromise = null;
+let jsonProductsReadyPromise = null;
+let fallbackLogged = false;
+let mailTransporter = null;
 
-    if (fs.existsSync(dataPath) && fs.existsSync(legacyPath)) {
-        try {
-            const dataUsers = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
-            const legacyUsers = JSON.parse(fs.readFileSync(legacyPath, 'utf8'));
-            return (Array.isArray(dataUsers) && dataUsers.length >= (Array.isArray(legacyUsers) ? legacyUsers.length : 0))
-                ? dataPath
-                : legacyPath;
-        } catch (_) {
-            return dataPath;
-        }
-    }
+function isDbUnavailable(error) {
+  const message = String(error?.message || '').toLowerCase();
+  const code = String(error?.code || '').toLowerCase();
 
-    if (fs.existsSync(dataPath)) return dataPath;
-    if (fs.existsSync(legacyPath)) return legacyPath;
-    return dataPath;
-};
+  return (
+    code === 'etimedout' ||
+    code === 'econnrefused' ||
+    code === 'ehostunreach' ||
+    code === 'enotfound' ||
+    message.includes('timeout') ||
+    message.includes('connect etimedout') ||
+    message.includes('connection') ||
+    message.includes('pool is closed') ||
+    message.includes('too many connections')
+  );
+}
 
-const ensureUsersFile = () => {
-    const filePath = getUsersFilePath();
-    const dirName = path.dirname(filePath);
-
-    if (!fs.existsSync(dirName)) {
-        fs.mkdirSync(dirName, { recursive: true });
-    }
-
-    if (!fs.existsSync(filePath)) {
-        fs.writeFileSync(filePath, JSON.stringify([], null, 2), 'utf8');
-    }
-
-    return filePath;
-};
-
-const loadUsersRaw = () => {
-    try {
-        const filePath = ensureUsersFile();
-        const data = fs.readFileSync(filePath, 'utf8');
-        const users = JSON.parse(data);
-        return Array.isArray(users) ? users : [];
-    } catch (error) {
-        console.error(`[ERROR] Failed to load users: ${error.message}`);
-        throw new AppError('Failed to load users', 500, 'DataError');
-    }
-};
-
-const saveUsersRaw = (users) => {
-    try {
-        const filePath = ensureUsersFile();
-        fs.writeFileSync(filePath, JSON.stringify(users, null, 2), 'utf8');
-        console.log(`[INFO] Saved ${users.length} users to file`);
-    } catch (error) {
-        console.error(`[ERROR] Failed to save users: ${error.message}`);
-        throw new AppError('Failed to save users', 500, 'DataError');
-    }
-};
-
-const sanitizeUser = (user) => {
-    if (!user) return null;
-
-    const {
-        password,
-        resetToken,
-        resetTokenExpires,
-        emailVerificationOtpHash,
-        emailVerificationOtpExpires,
-        ...safe
-    } = user;
-
-    return safe;
-};
-
-const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
-const normalizeUsername = (username) => String(username || '').trim().toLowerCase();
-const normalizePhone = (phone) => String(phone || '').trim();
-
-const isValidPasswordPolicy = (password) => {
-    if (!password || typeof password !== 'string') return false;
-    if (password.length < 8 || password.length > 72) return false;
-    return /^(?=.*[A-Za-z])(?=.*\d).+$/.test(password);
-};
-
-const createOtpData = () => {
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    const hash = crypto.createHash('sha256').update(otp).digest('hex');
-    const expiresAt = new Date(Date.now() + EMAIL_OTP_TTL_MINUTES * 60 * 1000).toISOString();
-    return { otp, hash, expiresAt };
-};
-
-const generateResetToken = () => {
-    const token = crypto.randomBytes(32).toString('hex');
-    const hash = crypto.createHash('sha256').update(token).digest('hex');
-    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS).toISOString();
-    return { token, hash, expiresAt };
-};
-
-const sendEmail = async ({ to, subject, text }) => {
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-        console.warn('[WARNING] SMTP is not configured; skipping outbound email');
-        return false;
-    }
-
-    try {
-        const nodemailer = require('nodemailer');
-        const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST,
-            port: Number(process.env.SMTP_PORT || 587),
-            secure: Number(process.env.SMTP_PORT || 587) === 465,
-            auth: {
-                user: process.env.SMTP_USER,
-                pass: process.env.SMTP_PASS
-            }
-        });
-
-        await transporter.sendMail({
-            from: process.env.SMTP_FROM || process.env.SMTP_USER,
-            to,
-            subject,
-            text
-        });
-        return true;
-    } catch (error) {
-        console.warn(`[WARNING] Could not send email: ${error.message}`);
-        return false;
-    }
-};
-
-const sendVerificationOtpEmail = async (user, otp) => {
-    if (!user.email) return false;
-
-    const text = [
-        `Hi ${user.name || 'Customer'},`,
-        '',
-        `Your Abhishek Dairy account verification OTP is: ${otp}`,
-        `This OTP expires in ${EMAIL_OTP_TTL_MINUTES} minutes.`,
-        '',
-        'If you did not request this, please ignore this email.'
-    ].join('\n');
-
-    return sendEmail({
-        to: user.email,
-        subject: 'Verify Your Account OTP',
-        text
+async function ensureJsonUsersReady() {
+  if (!jsonUsersReadyPromise) {
+    jsonUsersReadyPromise = jsonUsersDB.init().catch((error) => {
+      jsonUsersReadyPromise = null;
+      throw error;
     });
-};
+  }
 
-const sendResetPasswordEmail = async (user, resetToken) => {
-    if (!user.email) return false;
-    const appUrl = process.env.APP_URL || `http://localhost:${config.server.port}`;
-    const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
+  await jsonUsersReadyPromise;
+}
 
-    const text = [
-        `Hi ${user.name || 'Customer'},`,
-        '',
-        'You requested a password reset.',
-        `Reset link: ${resetUrl}`,
-        '',
-        'The link expires in 24 hours. If you did not request this, ignore this email.'
-    ].join('\n');
+function logFallback(error) {
+  if (fallbackLogged) return;
+  fallbackLogged = true;
+  console.warn('[UserService] MySQL unavailable. Falling back to JSON data store.');
+  if (error?.message) {
+    console.warn(`[UserService] Fallback reason: ${error.message}`);
+  }
+}
 
-    return sendEmail({
-        to: user.email,
-        subject: 'Password Reset Request',
-        text
-    });
-};
+async function withUserStore(primaryAction, fallbackAction) {
+  if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    logFallback(new Error('MySQL marked offline during startup'));
+    await ensureJsonUsersReady();
+    return fallbackAction();
+  }
 
-const getUniqueUsername = (users, requestedUsername, email) => {
-    const base =
-        normalizeUsername(requestedUsername)
-        || normalizeEmail(email).split('@')[0]
-        || `user${Date.now()}`;
-
-    let candidate = base.replace(/[^a-z0-9._-]/g, '').slice(0, 30) || `user${Date.now()}`;
-    let suffix = 1;
-
-    while (users.some((u) => normalizeUsername(u.username) === candidate)) {
-        const next = `${base}${suffix}`.replace(/[^a-z0-9._-]/g, '').slice(0, 30);
-        candidate = next || `user${Date.now()}${suffix}`;
-        suffix += 1;
+  try {
+    return await primaryAction();
+  } catch (error) {
+    if (!isDbUnavailable(error)) {
+      throw error;
     }
 
-    return candidate;
-};
+    logFallback(error);
+    await ensureJsonUsersReady();
+    return fallbackAction();
+  }
+}
 
-const loadUsers = () => loadUsersRaw().map(sanitizeUser);
-const saveUsers = (users) => saveUsersRaw(users);
+async function findJsonUsersByFields(fields) {
+  await ensureJsonUsersReady();
+  return jsonUsersDB.findWhere((user) =>
+    Object.entries(fields).every(([key, value]) => String(user?.[key] ?? '') === String(value))
+  );
+}
 
-const findUserById = (id) => {
-    const users = loadUsersRaw();
-    return users.find((u) => u.id === id) || null;
-};
+async function ensureJsonEmailVerificationsReady() {
+  if (!jsonEmailVerificationsReadyPromise) {
+    jsonEmailVerificationsReadyPromise = jsonEmailVerificationsDB.init().catch((error) => {
+      jsonEmailVerificationsReadyPromise = null;
+      throw error;
+    });
+  }
 
-const findUserByEmail = (email) => {
-    const normalized = normalizeEmail(email);
-    if (!normalized) return null;
-    const users = loadUsersRaw();
-    return users.find((u) => normalizeEmail(u.email) === normalized) || null;
-};
+  await jsonEmailVerificationsReadyPromise;
+}
 
-const findUserByUsername = (username) => {
-    const normalized = normalizeUsername(username);
-    if (!normalized) return null;
-    const users = loadUsersRaw();
-    return users.find((u) => normalizeUsername(u.username) === normalized) || null;
-};
+async function ensureJsonProductsReady() {
+  if (!jsonProductsReadyPromise) {
+    jsonProductsReadyPromise = jsonProductsDB.init().catch((error) => {
+      jsonProductsReadyPromise = null;
+      throw error;
+    });
+  }
 
-const findUserByEmailOrUsername = (identifier) => {
+  await jsonProductsReadyPromise;
+}
+
+async function withEmailVerificationStore(primaryAction, fallbackAction) {
+  if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    logFallback(new Error('MySQL marked offline during startup'));
+    await ensureJsonEmailVerificationsReady();
+    return fallbackAction();
+  }
+
+  try {
+    return await primaryAction();
+  } catch (error) {
+    if (!isDbUnavailable(error)) {
+      throw error;
+    }
+
+    logFallback(error);
+    await ensureJsonEmailVerificationsReady();
+    return fallbackAction();
+  }
+}
+
+async function findJsonEmailVerificationRecords(email) {
+  await ensureJsonEmailVerificationsReady();
+  const normalizedEmail = String(email || '').toLowerCase().trim();
+  return jsonEmailVerificationsDB.findWhere(
+    (record) => String(record?.email || '').toLowerCase().trim() === normalizedEmail
+  );
+}
+
+function normalizeEmail(email) {
+  return String(email || '').toLowerCase().trim();
+}
+
+function normalizeBoolean(value) {
+  return value === true || value === 'true' || value === 1 || value === '1';
+}
+
+function normalizeOtp(otp) {
+  return String(otp || '').replace(/\D/g, '').slice(0, 6);
+}
+
+function generateOtp() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+function parseDate(value) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function isRecordVerified(record) {
+  return record?.verified === true || Number(record?.verified) === 1;
+}
+
+function isRecordExpired(record) {
+  const expiresAt = parseDate(record?.expires_at);
+  return !expiresAt || expiresAt.getTime() < Date.now();
+}
+
+function sortNewestFirst(records) {
+  return [...records].sort((a, b) => {
+    const aDate = parseDate(a?.created_at)?.getTime() || 0;
+    const bDate = parseDate(b?.created_at)?.getTime() || 0;
+    if (aDate !== bDate) return bDate - aDate;
+    return Number(b?.id || 0) - Number(a?.id || 0);
+  });
+}
+
+function buildPasswordResetToken() {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+
+  return {
+    token,
+    tokenHash,
+    expiresAt
+  };
+}
+
+function resolvePublicBaseUrl() {
+  return (
+    String(process.env.APP_URL || '').trim() ||
+    String(process.env.PUBLIC_APP_URL || '').trim() ||
+    String(process.env.FRONTEND_URL || '').trim() ||
+    'http://localhost:5000'
+  ).replace(/\/+$/, '');
+}
+
+function formatAddressRecord(record) {
+  if (!record) return null;
+
+  return {
+    id: record.id,
+    label: String(record.name || record.label || 'Home').trim() || 'Home',
+    street: String(record.address_line1 || record.street || '').trim(),
+    city: String(record.city || '').trim(),
+    state: String(record.state || '').trim(),
+    pincode: String(record.pincode || '').trim(),
+    landmark: record.address_line2 || record.landmark || null,
+    phone: record.phone || null,
+    isDefault: normalizeBoolean(record.is_default ?? record.isDefault),
+    createdAt: record.created_at || record.createdAt || null,
+    updatedAt: record.updated_at || record.updatedAt || null
+  };
+}
+
+function formatWishlistItem(record) {
+  if (!record) return null;
+
+  const categoryName = String(record.category_name || record.category || '').trim();
+  return {
+    id: record.wishlist_id || record.id,
+    productId: record.product_id || String(record.product_db_id || record.productId || ''),
+    productDbId: record.product_db_id || record.productDbId || null,
+    name: record.name || '',
+    description: record.description || '',
+    price: Number(record.price || 0),
+    discount: Number(record.discount || 0),
+    stock: Number(record.stock || 0),
+    unit: record.unit || 'piece',
+    image: record.image || '',
+    status: record.status || 'active',
+    category: categoryName ? categoryName.toLowerCase() : '',
+    category_name: categoryName,
+    addedAt: record.added_at || record.created_at || record.createdAt || null
+  };
+}
+
+function buildFallbackAddressPayload(address = {}) {
+  const timestamp = new Date().toISOString();
+  return {
+    id: Date.now(),
+    label: String(address.label || 'Home').trim() || 'Home',
+    street: String(address.street || '').trim(),
+    city: String(address.city || '').trim(),
+    state: String(address.state || '').trim(),
+    pincode: String(address.pincode || '').trim(),
+    landmark: address.landmark ? String(address.landmark).trim() : null,
+    phone: address.phone ? String(address.phone).trim() : null,
+    isDefault: !!address.isDefault,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
+}
+
+async function deleteEmailVerificationRecords(email) {
+  const normalizedEmail = normalizeEmail(email);
+  return withEmailVerificationStore(
+    async () => {
+      await db.execute('DELETE FROM `email_verifications` WHERE email = ?', [normalizedEmail]);
+      return true;
+    },
+    async () => {
+      await jsonEmailVerificationsDB.deleteWhere(
+        (record) => normalizeEmail(record?.email) === normalizedEmail
+      );
+      return true;
+    }
+  );
+}
+
+async function createEmailVerificationRecord(record) {
+  return withEmailVerificationStore(
+    () => emailVerificationsDB.create(record),
+    () => jsonEmailVerificationsDB.create(record)
+  );
+}
+
+async function listEmailVerificationRecords(email) {
+  const normalizedEmail = normalizeEmail(email);
+  return withEmailVerificationStore(
+    () => emailVerificationsDB.findWhere({ email: normalizedEmail }),
+    () => findJsonEmailVerificationRecords(normalizedEmail)
+  );
+}
+
+async function markEmailVerificationRecordVerified(recordId) {
+  return withEmailVerificationStore(
+    async () => {
+      await db.execute('UPDATE `email_verifications` SET verified = TRUE WHERE id = ?', [recordId]);
+      return emailVerificationsDB.findById(recordId);
+    },
+    () => jsonEmailVerificationsDB.update(recordId, { verified: true })
+  );
+}
+
+async function getMailTransporter() {
+  if (mailTransporter) return mailTransporter;
+
+  const host = String(process.env.EMAIL_HOST || '').trim();
+  const port = Number(process.env.EMAIL_PORT || 587);
+  const user = String(process.env.EMAIL_USER || '').trim();
+  const pass = String(process.env.EMAIL_PASS || '').trim();
+
+  if (!host || !user || !pass) {
+    return null;
+  }
+
+  mailTransporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: process.env.EMAIL_SECURE === 'true' || port === 465,
+    auth: {
+      user,
+      pass
+    }
+  });
+
+  return mailTransporter;
+}
+
+async function dispatchOtpViaApi(email, otp) {
+  const otpApiUrl = String(process.env.OTP_API_URL || '').trim();
+  if (!otpApiUrl) return null;
+
+  const headers = {
+    'Content-Type': 'application/json'
+  };
+
+  const apiKey = String(process.env.OTP_API_KEY || '').trim();
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+
+  const response = await fetch(otpApiUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      email,
+      otp,
+      type: 'email_verification'
+    })
+  });
+
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new AppError(
+      result?.message || `OTP delivery API failed with status ${response.status}`,
+      502,
+      'OtpDeliveryError'
+    );
+  }
+
+  return result;
+}
+
+async function deliverEmailVerificationOtp(email, otp) {
+  const apiResult = await dispatchOtpViaApi(email, otp);
+  if (apiResult) {
+    return {
+      message: apiResult?.message || 'OTP sent successfully'
+    };
+  }
+
+  const transporter = await getMailTransporter();
+  if (transporter) {
+    const from = String(process.env.EMAIL_FROM || process.env.EMAIL_USER || '').trim();
+    await transporter.sendMail({
+      from,
+      to: email,
+      subject: 'Your email verification OTP',
+      text: `Your verification OTP is ${otp}. It will expire in 10 minutes.`,
+      html: `<p>Your verification OTP is <strong>${otp}</strong>.</p><p>It will expire in 10 minutes.</p>`
+    });
+
+    return {
+      message: 'OTP sent successfully'
+    };
+  }
+
+  console.info(`[OTP][DEV] Email verification OTP for ${email}: ${otp}`);
+  return {
+    message: 'OTP generated successfully. Configure OTP_API_URL or SMTP settings to send real emails.'
+  };
+}
+
+async function findJsonUserByIdentifier(identifier) {
+  const normalized = String(identifier || '').trim();
+  if (!normalized) return null;
+
+  const email = normalized.toLowerCase();
+  const matches = await findJsonUsersByFields({ email });
+  if (matches[0]) return matches[0];
+
+  if (!normalized.includes('@')) {
+    const usernameMatches = await findJsonUsersByFields({ username: normalized });
+    if (usernameMatches[0]) return usernameMatches[0];
+  }
+
+  return null;
+}
+
+class UserService {
+  async createUser(userData) {
+    const { name, email, password, phone, username, email_verified = false } = userData;
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const safeName = String(name || '').trim();
+    const generatedUsername = String(username || normalizedEmail.split('@')[0] || '').trim();
+
+    if (!normalizedEmail) {
+      throw new AppError('Email is required', 400, 'ValidationError');
+    }
+
+    if (!safeName) {
+      throw new AppError('Name is required', 400, 'ValidationError');
+    }
+
+    if (!password || password.length < 8) {
+      throw new AppError('Password must be at least 8 characters', 400, 'ValidationError');
+    }
+
+    const existingUsers = await withUserStore(
+      () => usersDB.findWhere({ email: normalizedEmail }),
+      () => findJsonUsersByFields({ email: normalizedEmail })
+    );
+
+    if (existingUsers.length > 0) {
+      throw new AppError('User already exists with this email', 400, 'DuplicateError');
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    const newUser = {
+      name: safeName,
+      username: generatedUsername,
+      email: normalizedEmail,
+      phone: phone ? String(phone).trim() : null,
+      password: hashedPassword,
+      is_email_verified: !!email_verified
+    };
+
+    // Safely create user (ignore missing username column during INSERT)
+    try {
+      return await withUserStore(
+        () => usersDB.create(newUser),
+        () => jsonUsersDB.create(newUser)
+      );
+    } catch (error) {
+      if (/unknown column.*username/i.test(String(error.message || ''))) {
+        console.warn('[UserService] username column missing during createUser, omitting from MySQL INSERT');
+        // Retry without username field
+        const { username, ...mysqlSafeUser } = newUser;
+        return await withUserStore(
+          () => usersDB.create(mysqlSafeUser),
+          () => jsonUsersDB.create(newUser)
+        );
+      }
+      throw error;
+    }
+  }
+
+  async findUserByEmailOrUsernameAsync(identifier) {
     const normalized = String(identifier || '').trim();
     if (!normalized) return null;
 
-    const users = loadUsersRaw();
-    const lower = normalized.toLowerCase();
+    return withUserStore(
+      async () => {
+        const emailMatch = await usersDB.findWhere({ email: normalized.toLowerCase() });
+        let user = emailMatch[0] || null;
 
-    return users.find((u) =>
-        normalizeEmail(u.email) === lower || normalizeUsername(u.username) === lower
-    ) || null;
-};
+        if (!user && !normalized.includes('@')) {
+          try {
+            const usernameMatch = await usersDB.findWhere({ username: normalized });
+            user = usernameMatch[0] || null;
+          } catch (error) {
+            // Gracefully handle missing username column
+            if (/unknown column.*username/i.test(String(error.message || ''))) {
+              console.warn('[UserService] username column missing, falling back to email-only login');
+              return null; // No username match possible without column
+            }
+            throw error;
+          }
+        }
 
-const findUserByPhone = (phone) => {
-    const normalized = normalizePhone(phone);
-    if (!normalized) return null;
-    const users = loadUsersRaw();
-    return users.find((u) => normalizePhone(u.phone) === normalized) || null;
-};
+        // Generate username if missing (for JWT/frontend consistency)
+        if (user && !user.username) {
+          user.username = normalized.includes('@') 
+            ? normalized.split('@')[0].toLowerCase() 
+            : normalized;
+        }
 
-const createUser = async (userData) => {
-    const {
-        name,
-        email,
-        password,
-        confirmPassword,
-        username,
-        phone
-    } = userData;
+        return user || null;
+      },
+      () => findJsonUserByIdentifier(normalized)
+    );
+  }
 
-    if (!name || !name.trim()) {
-        throw new AppError('Name is required', 400, 'ValidationError');
+  async findUserByIdAsync(userId) {
+    return withUserStore(
+      () => usersDB.findById(userId),
+      () => jsonUsersDB.findById(userId)
+    );
+  }
+
+  async validatePassword(identifier, password) {
+    let user;
+    if (typeof identifier === 'number') {
+      user = await this.findUserByIdAsync(identifier);
+    } else {
+      user = await this.findUserByEmailOrUsernameAsync(identifier);
     }
 
-    const normalizedEmail = normalizeEmail(email);
-    if (!normalizedEmail) {
-        throw new AppError('Email is required', 400, 'ValidationError');
-    }
-
-    if (!isValidPasswordPolicy(password)) {
-        throw new AppError('Password must be 8-72 chars and include letters and numbers', 400, 'ValidationError');
-    }
-
-    if (confirmPassword !== undefined && password !== confirmPassword) {
-        throw new AppError('Passwords do not match', 400, 'ValidationError');
-    }
-
-    const users = loadUsersRaw();
-
-    if (users.some((u) => normalizeEmail(u.email) === normalizedEmail)) {
-        throw new AppError('Email already registered', 400, 'ValidationError');
-    }
-
-    const normalizedPhone = normalizePhone(phone);
-    if (normalizedPhone && users.some((u) => normalizePhone(u.phone) === normalizedPhone)) {
-        throw new AppError('Phone number already registered', 400, 'ValidationError');
-    }
-
-    const finalUsername = getUniqueUsername(users, username, normalizedEmail);
-    const passwordHash = await bcrypt.hash(password, 12);
-    const otpData = createOtpData();
-
-    const newUser = {
-        id: uuidv4(),
-        name: name.trim(),
-        username: finalUsername,
-        email: normalizedEmail,
-        phone: normalizedPhone || null,
-        password: passwordHash,
-        authProvider: 'local',
-        googleId: null,
-        isEmailVerified: false,
-        emailVerificationOtpHash: otpData.hash,
-        emailVerificationOtpExpires: otpData.expiresAt,
-        addresses: [],
-        wishlist: [],
-        orders: [],
-        resetToken: null,
-        resetTokenExpires: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        lastLoginAt: null
-    };
-
-    users.push(newUser);
-    saveUsersRaw(users);
-
-    sendVerificationOtpEmail(newUser, otpData.otp).catch((err) => {
-        console.warn(`[WARNING] OTP email delivery failed: ${err.message}`);
-    });
-
-    addOrUpdateUser(newUser).catch((err) => {
-        console.error(`[ERROR] Failed to write new user to Excel: ${err.message}`);
-    });
-
-    return sanitizeUser(newUser);
-};
-
-const validatePassword = async (userId, password) => {
-    const user = findUserById(userId);
-    if (!user || !user.password) return false;
+    if (!user) return false;
     return bcrypt.compare(password, user.password);
-};
+  }
 
-const updateUser = (userId, updateData) => {
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => u.id === userId);
+  sanitizeUser(user) {
+    if (!user) return null;
+    const { password, ...safeUser } = user;
+    return safeUser;
+  }
 
-    if (idx === -1) {
-        throw new AppError('User not found', 404, 'NotFoundError');
+  async markLastLogin(userId) {
+    const timestamp = new Date().toISOString();
+
+    try {
+      await withUserStore(
+        () => usersDB.update(userId, { last_login: timestamp }),
+        () => jsonUsersDB.update(userId, { last_login: timestamp })
+      );
+    } catch (error) {
+      if (!/unknown column/i.test(String(error.message || ''))) {
+        throw error;
+      }
     }
+  }
 
-    const current = users[idx];
-    const updates = {};
-    let verificationOtpToSend = null;
+  async findUserById(userId) {
+    return this.findUserByIdAsync(userId);
+  }
 
-    if (updateData.name !== undefined) {
-        updates.name = String(updateData.name || '').trim();
-    }
+  async updateUser(userId, updates) {
+    const allowedFields = new Set(['name', 'email', 'phone']);
+    const safeUpdates = {};
 
-    if (updateData.username !== undefined) {
-        const nextUsername = normalizeUsername(updateData.username);
-        if (!nextUsername) {
-            throw new AppError('Username cannot be empty', 400, 'ValidationError');
-        }
-        const exists = users.some((u) => u.id !== userId && normalizeUsername(u.username) === nextUsername);
-        if (exists) {
-            throw new AppError('Username already in use', 400, 'ValidationError');
-        }
-        updates.username = nextUsername;
-    }
-
-    if (updateData.email !== undefined) {
-        const nextEmail = normalizeEmail(updateData.email);
-        if (!nextEmail) {
-            throw new AppError('Email cannot be empty', 400, 'ValidationError');
-        }
-        const exists = users.some((u) => u.id !== userId && normalizeEmail(u.email) === nextEmail);
-        if (exists) {
-            throw new AppError('Email already in use', 400, 'ValidationError');
-        }
-
-        if (nextEmail !== normalizeEmail(current.email)) {
-            const otpData = createOtpData();
-            updates.emailVerificationOtpHash = otpData.hash;
-            updates.emailVerificationOtpExpires = otpData.expiresAt;
-            updates.isEmailVerified = false;
-            verificationOtpToSend = otpData.otp;
-        }
-
-        updates.email = nextEmail;
-    }
-
-    if (updateData.addresses !== undefined) updates.addresses = updateData.addresses;
-    if (updateData.wishlist !== undefined) updates.wishlist = updateData.wishlist;
-    if (updateData.phone !== undefined) updates.phone = normalizePhone(updateData.phone) || null;
-
-    updates.updatedAt = new Date().toISOString();
-
-    users[idx] = { ...current, ...updates };
-    saveUsersRaw(users);
-
-    addOrUpdateUser(users[idx]).catch((err) => {
-        console.error(`[ERROR] Failed to update user in Excel: ${err.message}`);
+    Object.keys(updates || {}).forEach((key) => {
+      if (allowedFields.has(key)) safeUpdates[key] = updates[key];
     });
 
-    if (verificationOtpToSend) {
-        sendVerificationOtpEmail(users[idx], verificationOtpToSend).catch((err) => {
-            console.warn(`[WARNING] Email verification OTP send failed: ${err.message}`);
+    if (typeof safeUpdates.email === 'string') {
+      safeUpdates.email = safeUpdates.email.toLowerCase().trim();
+    }
+
+    if (typeof safeUpdates.phone === 'string') {
+      safeUpdates.phone = safeUpdates.phone.trim() || null;
+    }
+
+    if (Object.keys(safeUpdates).length === 0) {
+      return this.findUserByIdAsync(userId);
+    }
+
+    return withUserStore(
+      () => usersDB.update(userId, safeUpdates),
+      () => jsonUsersDB.update(userId, safeUpdates)
+    );
+  }
+
+  async updatePassword(userId, newPassword) {
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    await withUserStore(
+      () => usersDB.update(userId, { password: hashedPassword }),
+      () => jsonUsersDB.update(userId, { password: hashedPassword })
+    );
+  }
+
+  /**
+   * Check if user exists by normalized email
+   * Reuses exact createUser duplicate check logic
+   */
+  async findUserByEmail(email) {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    if (!normalizedEmail) {
+      return null;
+    }
+
+    const existingUsers = await withUserStore(
+      () => usersDB.findWhere({ email: normalizedEmail }),
+      () => findJsonUsersByFields({ email: normalizedEmail })
+    );
+
+    return existingUsers.length > 0 ? existingUsers[0] : null;
+  }
+
+  async ensureUserExists(userId) {
+    const numericUserId = Number(userId);
+    if (!Number.isInteger(numericUserId) || numericUserId <= 0) {
+      throw new AppError('Invalid user id', 400, 'ValidationError');
+    }
+
+    const user = await this.findUserByIdAsync(numericUserId);
+    if (!user) {
+      throw new AppError('User not found', 404, 'NotFoundError');
+    }
+
+    return {
+      user,
+      numericUserId
+    };
+  }
+
+  async listAddresses(userId) {
+    const { numericUserId } = await this.ensureUserExists(userId);
+
+    return withUserStore(
+      async () => {
+        const [rows] = await db.execute(
+          `SELECT
+              id,
+              name,
+              address_line1,
+              address_line2,
+              city,
+              state,
+              pincode,
+              phone,
+              is_default,
+              created_at,
+              updated_at
+           FROM addresses
+           WHERE user_id = ?
+           ORDER BY is_default DESC, updated_at DESC, id DESC`,
+          [numericUserId]
+        );
+
+        return rows.map(formatAddressRecord);
+      },
+      async () => {
+        const user = await jsonUsersDB.findById(numericUserId);
+        const addresses = Array.isArray(user?.addresses) ? user.addresses : [];
+        return addresses.map(formatAddressRecord);
+      }
+    );
+  }
+
+  async addAddress(userId, addressInput = {}) {
+    const { numericUserId } = await this.ensureUserExists(userId);
+    const label = String(addressInput.label || 'Home').trim() || 'Home';
+    const street = String(addressInput.street || '').trim();
+    const city = String(addressInput.city || '').trim();
+    const state = String(addressInput.state || '').trim();
+    const pincode = String(addressInput.pincode || '').trim();
+    const landmark = addressInput.landmark ? String(addressInput.landmark).trim() : null;
+    const phone = addressInput.phone ? String(addressInput.phone).trim() : null;
+
+    if (!street || !city || !pincode) {
+      throw new AppError('Street, city and pincode are required', 400, 'ValidationError');
+    }
+
+    return withUserStore(
+      async () => {
+        const [existingRows] = await db.execute(
+          'SELECT id FROM addresses WHERE user_id = ? ORDER BY id ASC',
+          [numericUserId]
+        );
+        const shouldBeDefault = Boolean(addressInput.isDefault) || existingRows.length === 0;
+
+        if (shouldBeDefault) {
+          await db.execute('UPDATE addresses SET is_default = FALSE WHERE user_id = ?', [numericUserId]);
+        }
+
+        await db.execute(
+          `INSERT INTO addresses (
+              user_id,
+              name,
+              address_line1,
+              address_line2,
+              city,
+              state,
+              pincode,
+              phone,
+              is_default
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [numericUserId, label, street, landmark, city, state || null, pincode, phone, shouldBeDefault]
+        );
+
+        return this.listAddresses(numericUserId);
+      },
+      async () => {
+        const user = await jsonUsersDB.findById(numericUserId);
+        if (!user) {
+          throw new AppError('User not found', 404, 'NotFoundError');
+        }
+
+        const addresses = Array.isArray(user.addresses) ? [...user.addresses] : [];
+        const nextAddress = buildFallbackAddressPayload({
+          label,
+          street,
+          city,
+          state,
+          pincode,
+          landmark,
+          phone,
+          isDefault: Boolean(addressInput.isDefault) || addresses.length === 0
         });
-    }
 
-    return sanitizeUser(users[idx]);
-};
+        if (nextAddress.isDefault) {
+          addresses.forEach((entry) => {
+            entry.isDefault = false;
+            entry.updatedAt = new Date().toISOString();
+          });
+        }
 
-const updatePassword = async (userId, newPassword) => {
-    if (!isValidPasswordPolicy(newPassword)) {
-        throw new AppError('Password must be 8-72 chars and include letters and numbers', 400, 'ValidationError');
-    }
-
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => u.id === userId);
-
-    if (idx === -1) {
-        throw new AppError('User not found', 404, 'NotFoundError');
-    }
-
-    users[idx].password = await bcrypt.hash(newPassword, 12);
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
-};
-
-const addOrderToUser = (userId, summary) => {
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx === -1) return;
-
-    users[idx].orders = users[idx].orders || [];
-    users[idx].orders.push(summary);
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
-};
-
-const addAddress = (userId, address) => {
-    const user = findUserById(userId);
-    if (!user) throw new AppError('User not found', 404, 'NotFoundError');
-
-    const addresses = Array.isArray(user.addresses) ? user.addresses : [];
-    addresses.push({
-        id: uuidv4(),
-        ...address,
-        createdAt: new Date().toISOString()
-    });
-
-    return updateUser(userId, { addresses });
-};
-
-const removeAddress = (userId, addressId) => {
-    const user = findUserById(userId);
-    if (!user) throw new AppError('User not found', 404, 'NotFoundError');
-
-    const addresses = (user.addresses || []).filter((a) => a.id !== addressId);
-    return updateUser(userId, { addresses });
-};
-
-const addToWishlist = (userId, productId) => {
-    const user = findUserById(userId);
-    if (!user) throw new AppError('User not found', 404, 'NotFoundError');
-
-    const wishlist = Array.isArray(user.wishlist) ? user.wishlist : [];
-    if (!wishlist.includes(productId)) wishlist.push(productId);
-    return updateUser(userId, { wishlist });
-};
-
-const removeFromWishlist = (userId, productId) => {
-    const user = findUserById(userId);
-    if (!user) throw new AppError('User not found', 404, 'NotFoundError');
-
-    const wishlist = (user.wishlist || []).filter((id) => id !== productId);
-    return updateUser(userId, { wishlist });
-};
-
-const requestPasswordReset = async (email) => {
-    const normalizedEmail = normalizeEmail(email);
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => normalizeEmail(u.email) === normalizedEmail);
-
-    if (idx === -1) {
-        return {
-            success: true,
-            message: 'If an account exists with this email, a reset link has been sent.'
-        };
-    }
-
-    const resetData = generateResetToken();
-    users[idx].resetToken = resetData.hash;
-    users[idx].resetTokenExpires = resetData.expiresAt;
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
-
-    sendResetPasswordEmail(users[idx], resetData.token).catch((err) => {
-        console.warn(`[WARNING] Password reset email failed: ${err.message}`);
-    });
-
-    return {
-        success: true,
-        message: 'If an account exists with this email, a reset link has been sent.',
-        resetToken: resetData.token
-    };
-};
-
-const resetPassword = async (resetToken, newPassword) => {
-    if (!isValidPasswordPolicy(newPassword)) {
-        throw new AppError('Password must be 8-72 chars and include letters and numbers', 400, 'ValidationError');
-    }
-
-    const tokenHash = crypto.createHash('sha256').update(String(resetToken)).digest('hex');
-    const users = loadUsersRaw();
-
-    const idx = users.findIndex((u) =>
-        u.resetToken === tokenHash
-        && u.resetTokenExpires
-        && new Date(u.resetTokenExpires).getTime() > Date.now()
+        addresses.unshift(nextAddress);
+        await jsonUsersDB.update(numericUserId, { addresses });
+        return addresses.map(formatAddressRecord);
+      }
     );
+  }
 
-    if (idx === -1) {
-        throw new AppError('Invalid or expired reset token', 400, 'ValidationError');
+  async removeAddress(userId, addressId) {
+    const { numericUserId } = await this.ensureUserExists(userId);
+    const numericAddressId = Number(addressId);
+
+    if (!Number.isInteger(numericAddressId) || numericAddressId <= 0) {
+      throw new AppError('Invalid address id', 400, 'ValidationError');
     }
 
-    users[idx].password = await bcrypt.hash(newPassword, 12);
-    users[idx].resetToken = null;
-    users[idx].resetTokenExpires = null;
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
+    return withUserStore(
+      async () => {
+        const [rows] = await db.execute(
+          'SELECT id, is_default FROM addresses WHERE id = ? AND user_id = ? LIMIT 1',
+          [numericAddressId, numericUserId]
+        );
 
-    addOrUpdateUser(users[idx]).catch(() => {});
-    return { success: true, message: 'Password has been reset successfully' };
-};
+        if (rows.length === 0) {
+          throw new AppError('Address not found', 404, 'NotFoundError');
+        }
 
-const requestEmailVerificationOtp = async (email) => {
-    const normalizedEmail = normalizeEmail(email);
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => normalizeEmail(u.email) === normalizedEmail);
+        await db.execute('DELETE FROM addresses WHERE id = ? AND user_id = ?', [
+          numericAddressId,
+          numericUserId
+        ]);
 
-    if (idx === -1) {
-        return {
-            success: true,
-            message: 'If an account exists, an OTP has been sent to the email.'
-        };
-    }
+        const [remaining] = await db.execute(
+          'SELECT id, is_default FROM addresses WHERE user_id = ? ORDER BY updated_at DESC, id DESC',
+          [numericUserId]
+        );
 
-    const otpData = createOtpData();
-    users[idx].emailVerificationOtpHash = otpData.hash;
-    users[idx].emailVerificationOtpExpires = otpData.expiresAt;
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
+        if (normalizeBoolean(rows[0].is_default) && remaining.length > 0) {
+          const hasDefault = remaining.some((entry) => normalizeBoolean(entry.is_default));
+          if (!hasDefault) {
+            await db.execute('UPDATE addresses SET is_default = TRUE WHERE id = ?', [remaining[0].id]);
+          }
+        }
 
-    sendVerificationOtpEmail(users[idx], otpData.otp).catch((err) => {
-        console.warn(`[WARNING] Email OTP delivery failed: ${err.message}`);
-    });
+        return this.listAddresses(numericUserId);
+      },
+      async () => {
+        const user = await jsonUsersDB.findById(numericUserId);
+        if (!user) {
+          throw new AppError('User not found', 404, 'NotFoundError');
+        }
 
-    return {
-        success: true,
-        message: 'If an account exists, an OTP has been sent to the email.'
-    };
-};
+        const addresses = Array.isArray(user.addresses) ? [...user.addresses] : [];
+        const index = addresses.findIndex((entry) => Number(entry?.id) === numericAddressId);
 
-const verifyEmailOtp = async (email, otp) => {
-    const normalizedEmail = normalizeEmail(email);
-    const otpValue = String(otp || '').trim();
+        if (index === -1) {
+          throw new AppError('Address not found', 404, 'NotFoundError');
+        }
 
-    if (!otpValue) {
-        throw new AppError('OTP is required', 400, 'ValidationError');
-    }
+        const [removed] = addresses.splice(index, 1);
+        if (removed?.isDefault && addresses.length > 0 && !addresses.some((entry) => entry?.isDefault)) {
+          addresses[0].isDefault = true;
+          addresses[0].updatedAt = new Date().toISOString();
+        }
 
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => normalizeEmail(u.email) === normalizedEmail);
-
-    if (idx === -1) {
-        throw new AppError('Invalid email or OTP', 400, 'ValidationError');
-    }
-
-    const user = users[idx];
-
-    if (user.isEmailVerified) {
-        return { success: true, message: 'Email already verified', data: sanitizeUser(user) };
-    }
-
-    if (!user.emailVerificationOtpHash || !user.emailVerificationOtpExpires) {
-        throw new AppError('OTP not requested or expired', 400, 'ValidationError');
-    }
-
-    if (new Date(user.emailVerificationOtpExpires).getTime() < Date.now()) {
-        throw new AppError('OTP expired. Please request a new OTP.', 400, 'ValidationError');
-    }
-
-    const incomingHash = crypto.createHash('sha256').update(otpValue).digest('hex');
-    const a = Buffer.from(user.emailVerificationOtpHash);
-    const b = Buffer.from(incomingHash);
-    const match = a.length === b.length && crypto.timingSafeEqual(a, b);
-
-    if (!match) {
-        throw new AppError('Invalid OTP', 400, 'ValidationError');
-    }
-
-    users[idx].isEmailVerified = true;
-    users[idx].emailVerificationOtpHash = null;
-    users[idx].emailVerificationOtpExpires = null;
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
-
-    return {
-        success: true,
-        message: 'Email verified successfully',
-        data: sanitizeUser(users[idx])
-    };
-};
-
-const verifyGoogleIdToken = async (idToken) => {
-    const token = String(idToken || '').trim();
-    if (!token) throw new AppError('Google ID token is required', 400, 'ValidationError');
-
-    const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`;
-    const response = await fetch(verifyUrl);
-
-    if (!response.ok) {
-        throw new AppError('Invalid Google token', 401, 'AuthError');
-    }
-
-    const payload = await response.json();
-    const emailVerified = payload.email_verified === true || payload.email_verified === 'true';
-
-    if (!payload.email || !emailVerified) {
-        throw new AppError('Google account email is not verified', 401, 'AuthError');
-    }
-
-    const configuredClientId = process.env.GOOGLE_CLIENT_ID;
-    if (configuredClientId && payload.aud !== configuredClientId) {
-        throw new AppError('Google token audience mismatch', 401, 'AuthError');
-    }
-
-    return {
-        googleId: payload.sub,
-        email: normalizeEmail(payload.email),
-        name: payload.name || payload.given_name || 'Google User'
-    };
-};
-
-const loginWithGoogleIdToken = async (idToken) => {
-    const googleData = await verifyGoogleIdToken(idToken);
-    const users = loadUsersRaw();
-
-    let user = users.find((u) =>
-        u.googleId === googleData.googleId || normalizeEmail(u.email) === googleData.email
+        await jsonUsersDB.update(numericUserId, { addresses });
+        return addresses.map(formatAddressRecord);
+      }
     );
+  }
+
+  async listWishlist(userId) {
+    const { numericUserId } = await this.ensureUserExists(userId);
+
+    return withUserStore(
+      async () => {
+        const [rows] = await db.execute(
+          `SELECT
+              w.id AS wishlist_id,
+              w.created_at AS added_at,
+              p.id AS product_db_id,
+              p.product_id,
+              p.name,
+              p.description,
+              p.price,
+              p.discount,
+              p.stock,
+              p.unit,
+              p.image,
+              p.status,
+              c.name AS category_name
+           FROM wishlists w
+           INNER JOIN products p ON p.id = w.product_id
+           LEFT JOIN categories c ON c.id = p.category_id
+           WHERE w.user_id = ?
+           ORDER BY w.created_at DESC, w.id DESC`,
+          [numericUserId]
+        );
+
+        return rows.map(formatWishlistItem);
+      },
+      async () => {
+        await ensureJsonProductsReady();
+        const user = await jsonUsersDB.findById(numericUserId);
+        const wishlistEntries = Array.isArray(user?.wishlist) ? user.wishlist : [];
+        const products = await jsonProductsDB.findAll();
+
+        return wishlistEntries
+          .map((entry, index) => {
+            const identifier = typeof entry === 'object'
+              ? String(entry?.productId || entry?.product_id || entry?.id || '').trim()
+              : String(entry || '').trim();
+            if (!identifier) return null;
+
+            const product = products.find((candidate) =>
+              String(candidate?.productId || '').trim() === identifier ||
+              String(candidate?.id || '').trim() === identifier
+            );
+
+            if (!product) {
+              return {
+                id: identifier,
+                productId: identifier,
+                productDbId: null,
+                name: '',
+                description: '',
+                price: 0,
+                discount: 0,
+                stock: 0,
+                unit: 'piece',
+                image: '',
+                status: 'inactive',
+                category: '',
+                category_name: '',
+                addedAt: typeof entry === 'object' ? entry?.addedAt || null : null
+              };
+            }
+
+            return formatWishlistItem({
+              wishlist_id: typeof entry === 'object' ? entry?.id || index + 1 : index + 1,
+              added_at: typeof entry === 'object' ? entry?.addedAt || null : null,
+              product_db_id: product.id,
+              product_id: product.productId || String(product.id),
+              name: product.name,
+              description: product.description,
+              price: product.price,
+              discount: product.discount || 0,
+              stock: product.stock || 0,
+              unit: product.unit || 'piece',
+              image: product.image,
+              status: product.status || 'active',
+              category_name: product.category || ''
+            });
+          })
+          .filter(Boolean);
+      }
+    );
+  }
+
+  async addToWishlist(userId, productIdentifier) {
+    const { numericUserId } = await this.ensureUserExists(userId);
+    const normalizedProductIdentifier = String(productIdentifier || '').trim();
+
+    if (!normalizedProductIdentifier) {
+      throw new AppError('Product ID is required', 400, 'ValidationError');
+    }
+
+    return withUserStore(
+      async () => {
+        const [products] = await db.execute(
+          'SELECT id, product_id FROM products WHERE CAST(id AS CHAR) = ? OR product_id = ? LIMIT 1',
+          [normalizedProductIdentifier, normalizedProductIdentifier]
+        );
+
+        if (products.length === 0) {
+          throw new AppError('Product not found', 404, 'NotFoundError');
+        }
+
+        const targetProductId = products[0].id;
+        const [existing] = await db.execute(
+          'SELECT id FROM wishlists WHERE user_id = ? AND product_id = ? LIMIT 1',
+          [numericUserId, targetProductId]
+        );
+
+        if (existing.length === 0) {
+          await db.execute('INSERT INTO wishlists (user_id, product_id) VALUES (?, ?)', [
+            numericUserId,
+            targetProductId
+          ]);
+        }
+
+        return this.listWishlist(numericUserId);
+      },
+      async () => {
+        await ensureJsonProductsReady();
+        const user = await jsonUsersDB.findById(numericUserId);
+        if (!user) {
+          throw new AppError('User not found', 404, 'NotFoundError');
+        }
+
+        const products = await jsonProductsDB.findAll();
+        const matchedProduct = products.find((candidate) =>
+          String(candidate?.productId || '').trim() === normalizedProductIdentifier ||
+          String(candidate?.id || '').trim() === normalizedProductIdentifier
+        );
+
+        if (!matchedProduct) {
+          throw new AppError('Product not found', 404, 'NotFoundError');
+        }
+
+        const normalizedStoredId = String(matchedProduct.productId || matchedProduct.id).trim();
+        const wishlist = Array.isArray(user.wishlist) ? [...user.wishlist] : [];
+        const alreadyPresent = wishlist.some((entry) => {
+          const identifier = typeof entry === 'object'
+            ? String(entry?.productId || entry?.product_id || entry?.id || '').trim()
+            : String(entry || '').trim();
+          return identifier === normalizedStoredId;
+        });
+
+        if (!alreadyPresent) {
+          wishlist.unshift({
+            id: Date.now(),
+            productId: normalizedStoredId,
+            addedAt: new Date().toISOString()
+          });
+          await jsonUsersDB.update(numericUserId, { wishlist });
+        }
+
+        return this.listWishlist(numericUserId);
+      }
+    );
+  }
+
+  async removeFromWishlist(userId, productIdentifier) {
+    const { numericUserId } = await this.ensureUserExists(userId);
+    const normalizedProductIdentifier = String(productIdentifier || '').trim();
+
+    if (!normalizedProductIdentifier) {
+      throw new AppError('Product ID is required', 400, 'ValidationError');
+    }
+
+    return withUserStore(
+      async () => {
+        await db.execute(
+          `DELETE w
+           FROM wishlists w
+           INNER JOIN products p ON p.id = w.product_id
+           WHERE w.user_id = ?
+             AND (CAST(p.id AS CHAR) = ? OR p.product_id = ?)`,
+          [numericUserId, normalizedProductIdentifier, normalizedProductIdentifier]
+        );
+
+        return this.listWishlist(numericUserId);
+      },
+      async () => {
+        const user = await jsonUsersDB.findById(numericUserId);
+        if (!user) {
+          throw new AppError('User not found', 404, 'NotFoundError');
+        }
+
+        const wishlist = Array.isArray(user.wishlist) ? [...user.wishlist] : [];
+        const filteredWishlist = wishlist.filter((entry) => {
+          const identifier = typeof entry === 'object'
+            ? String(entry?.productId || entry?.product_id || entry?.id || '').trim()
+            : String(entry || '').trim();
+          return identifier !== normalizedProductIdentifier;
+        });
+
+        await jsonUsersDB.update(numericUserId, { wishlist: filteredWishlist });
+        return this.listWishlist(numericUserId);
+      }
+    );
+  }
+
+  async requestPasswordReset(email) {
+    const normalizedEmail = normalizeEmail(email);
+    if (!EMAIL.test(normalizedEmail)) {
+      throw new AppError('Please provide a valid email address', 400, 'ValidationError');
+    }
+
+    const user = await this.findUserByEmail(normalizedEmail);
+    const genericResponse = {
+      message: 'If an account exists with this email, a reset link will be sent.'
+    };
 
     if (!user) {
-        const randomPassword = crypto.randomBytes(24).toString('hex');
-        const passwordHash = await bcrypt.hash(randomPassword, 12);
-
-        user = {
-            id: uuidv4(),
-            name: googleData.name,
-            username: getUniqueUsername(users, null, googleData.email),
-            email: googleData.email,
-            phone: null,
-            password: passwordHash,
-            authProvider: 'google',
-            googleId: googleData.googleId,
-            isEmailVerified: true,
-            emailVerificationOtpHash: null,
-            emailVerificationOtpExpires: null,
-            addresses: [],
-            wishlist: [],
-            orders: [],
-            resetToken: null,
-            resetTokenExpires: null,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            lastLoginAt: new Date().toISOString()
-        };
-
-        users.push(user);
-    } else {
-        user.googleId = googleData.googleId;
-        user.authProvider = 'google';
-        user.isEmailVerified = true;
-        user.name = user.name || googleData.name;
-        user.lastLoginAt = new Date().toISOString();
-        user.updatedAt = new Date().toISOString();
+      return genericResponse;
     }
 
-    saveUsersRaw(users);
+    const resetPayload = buildPasswordResetToken();
 
-    addOrUpdateUser(user).catch((err) => {
-        console.error(`[ERROR] Failed to update Google user in Excel: ${err.message}`);
-    });
+    await withUserStore(
+      () =>
+        db.execute(
+          'UPDATE users SET password_reset_token = ?, password_reset_expires_at = ? WHERE id = ?',
+          [resetPayload.tokenHash, resetPayload.expiresAt, user.id]
+        ),
+      () =>
+        jsonUsersDB.update(user.id, {
+          resetToken: resetPayload.tokenHash,
+          resetTokenExpires: resetPayload.expiresAt.toISOString()
+        })
+    );
 
-    return sanitizeUser(user);
-};
+    const resetUrl = `${resolvePublicBaseUrl()}/reset-password?token=${encodeURIComponent(resetPayload.token)}`;
+    try {
+      const mailResult = await sendMail({
+        to: normalizedEmail,
+        subject: 'Reset your password',
+        text: `Use this link to reset your password: ${resetUrl}`,
+        html: `<p>Use this link to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p>`
+      });
 
-const markLastLogin = (userId) => {
-    const users = loadUsersRaw();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx === -1) return;
-    users[idx].lastLoginAt = new Date().toISOString();
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsersRaw(users);
-};
+      if (!mailResult?.sent) {
+        console.info(`[RESET][DEV] Password reset token for ${normalizedEmail}: ${resetPayload.token}`);
+      }
+    } catch (error) {
+      console.error(`[UserService] Password reset email failed: ${error.message}`);
+      if (process.env.NODE_ENV === 'production') {
+        throw new AppError('Unable to send reset email right now', 502, 'OtpDeliveryError');
+      }
+      console.info(`[RESET][DEV] Password reset token for ${normalizedEmail}: ${resetPayload.token}`);
+    }
 
-module.exports = {
-    loadUsers,
-    saveUsers,
-    findUserById,
-    findUserByEmail,
-    findUserByUsername,
-    findUserByEmailOrUsername,
-    findUserByPhone,
-    createUser,
-    validatePassword,
-    updateUser,
-    updatePassword,
-    addOrderToUser,
-    addAddress,
-    removeAddress,
-    addToWishlist,
-    removeFromWishlist,
-    getUsersFilePath,
-    requestPasswordReset,
-    resetPassword,
-    requestEmailVerificationOtp,
-    verifyEmailOtp,
-    loginWithGoogleIdToken,
-    markLastLogin,
-    sanitizeUser
-};
+    return {
+      ...genericResponse,
+      resetToken: resetPayload.token
+    };
+  }
+
+  async resetPassword(resetToken, newPassword) {
+    const normalizedToken = String(resetToken || '').trim();
+    if (!normalizedToken) {
+      throw new AppError('Reset token is required', 400, 'ValidationError');
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+      throw new AppError('Password must be at least 8 characters long', 400, 'ValidationError');
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(normalizedToken).digest('hex');
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    return withUserStore(
+      async () => {
+        const [rows] = await db.execute(
+          `SELECT id
+           FROM users
+           WHERE password_reset_token = ?
+             AND password_reset_expires_at IS NOT NULL
+             AND password_reset_expires_at > NOW()
+           LIMIT 1`,
+          [tokenHash]
+        );
+
+        if (rows.length === 0) {
+          throw new AppError('Invalid or expired reset token', 400, 'AuthError');
+        }
+
+        await db.execute(
+          `UPDATE users
+           SET password = ?,
+               password_reset_token = NULL,
+               password_reset_expires_at = NULL
+           WHERE id = ?`,
+          [hashedPassword, rows[0].id]
+        );
+
+        return {
+          message: 'Password reset successfully'
+        };
+      },
+      async () => {
+        const users = await jsonUsersDB.findAll();
+        const matchedUser = users.find((entry) => {
+          const expiresAt = parseDate(entry?.resetTokenExpires);
+          return entry?.resetToken === tokenHash && expiresAt && expiresAt.getTime() > Date.now();
+        });
+
+        if (!matchedUser) {
+          throw new AppError('Invalid or expired reset token', 400, 'AuthError');
+        }
+
+        await jsonUsersDB.update(matchedUser.id, {
+          password: hashedPassword,
+          resetToken: null,
+          resetTokenExpires: null
+        });
+
+        return {
+          message: 'Password reset successfully'
+        };
+      }
+    );
+  }
+
+  async loginWithGoogleIdToken() {
+    throw new AppError('Google login is not configured for this server yet', 501, 'NotImplementedError');
+  }
+
+  async requestEmailVerificationOtp(email) {
+    const normalizedEmail = otpService.normalizeEmail(email);
+    if (!EMAIL.test(normalizedEmail)) {
+      throw new AppError('Please provide a valid email address', 400, 'ValidationError');
+    }
+
+    let otpPayload;
+    try {
+      otpPayload = otpService.generateOtpForEmail(normalizedEmail);
+    } catch (error) {
+      throw new AppError(error?.message || 'Unable to generate OTP', 400, 'ValidationError');
+    }
+
+    try {
+      const mailResult = await sendMail({
+        to: normalizedEmail,
+        subject: 'Your email verification OTP',
+        text: `Your verification OTP is ${otpPayload.otp}. It will expire in 5 minutes.`,
+        html: `<p>Your verification OTP is <strong>${otpPayload.otp}</strong>.</p><p>It will expire in 5 minutes.</p>`
+      });
+
+      if (!mailResult?.sent) {
+        console.info(`[OTP][DEV] Email verification OTP for ${normalizedEmail}: ${otpPayload.otp}`);
+      }
+
+      const responseData = {
+        email: normalizedEmail,
+        expiresAt: otpPayload.expiresAt
+      };
+      const debugOtp = otpService.getOtpForDebug(normalizedEmail);
+      if (debugOtp) {
+        responseData.debugOtp = debugOtp;
+      }
+
+      return {
+        message: mailResult?.sent
+          ? 'OTP sent successfully'
+          : 'OTP generated successfully. Configure EMAIL_USER/EMAIL_PASS to send real emails.',
+        data: responseData
+      };
+    } catch (error) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`[OTP][DEV] Email delivery failed for ${normalizedEmail}: ${error?.message || 'unknown error'}`);
+        const responseData = {
+          email: normalizedEmail,
+          expiresAt: otpPayload.expiresAt
+        };
+        const debugOtp = otpService.getOtpForDebug(normalizedEmail);
+        if (debugOtp) {
+          responseData.debugOtp = debugOtp;
+        }
+
+        return {
+          message: 'OTP generated successfully. Email delivery is unavailable in local mode.',
+          data: responseData
+        };
+      }
+
+      otpService.clearOtp(normalizedEmail);
+      throw new AppError(
+        error?.message || 'Unable to send OTP right now',
+        502,
+        'OtpDeliveryError'
+      );
+    }
+  }
+
+  async verifyEmailOtp(email, otp) {
+    const normalizedEmail = otpService.normalizeEmail(email);
+    const normalizedOtp = normalizeOtp(otp);
+
+    if (!EMAIL.test(normalizedEmail)) {
+      throw new AppError('Please provide a valid email address', 400, 'ValidationError');
+    }
+
+    try {
+      otpService.verifyOtpForEmail(normalizedEmail, normalizedOtp);
+    } catch (error) {
+      throw new AppError(error?.message || 'Invalid OTP', 400, 'ValidationError');
+    }
+
+    await this.setVerified(normalizedEmail);
+
+    return {
+      message: 'Email verified successfully',
+      data: {
+        email: normalizedEmail,
+        verified: true
+      }
+    };
+  }
+
+  async hasVerifiedEmailOtp(email) {
+    try {
+      return otpService.hasVerifiedOtp(email);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async clearEmailVerificationOtp(email) {
+    otpService.clearOtp(email);
+  }
+
+  async setVerified(email) {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const users = await withUserStore(
+      () => usersDB.findWhere({ email: normalizedEmail }),
+      () => findJsonUsersByFields({ email: normalizedEmail })
+    );
+
+    if (users.length === 0) return false;
+
+    const userId = users[0].id;
+    try {
+      await withUserStore(
+        () => usersDB.update(userId, { is_email_verified: true }),
+        () => jsonUsersDB.update(userId, { is_email_verified: true })
+      );
+    } catch (error) {
+      if (!/unknown column/i.test(String(error.message || ''))) {
+        throw error;
+      }
+    }
+
+    return true;
+  }
+}
+
+module.exports = new UserService();
+module.exports.UserService = UserService;

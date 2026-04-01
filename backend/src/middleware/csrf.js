@@ -120,6 +120,8 @@ const csrfValidateMiddleware = (req, res, next) => {
         '/users/reset-password',
         '/users/request-email-otp',
         '/users/verify-email-otp',
+        '/otp/send-otp',
+        '/otp/verify-otp',
         '/users/google-login'
     ];
     

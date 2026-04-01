@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ADM001",
+    "email": "abhishekdairymart@gmail.com",
+    "password": "$2a$12$XldtR8nehn168VzwdzM5fuw2uo7ZzWpZo2ayAnEZKgo3t0MMc4aZy",
+    "name": "Abhishek Admin",
+    "role": "super_admin",
+    "permissions": [
+      "all"
+    ],
+    "status": "active",
+    "phone": "+919876543210",
+    "profileImage": null,
+    "lastLogin": "2026-02-25T21:45:58.230Z",
+    "createdAt": "2024-02-01T10:00:00Z",
+    "updatedAt": "2026-04-01T00:00:00Z",
+    "loginAttempts": 0,
+    "lockedUntil": null
+  }
+]
+
+
+
+
+
+

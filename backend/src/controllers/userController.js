@@ -22,9 +22,11 @@ const issueAuthResponse = (res, user, rememberMe = false, message = 'Login succe
     const session = buildSessionMeta(rememberMe);
     const token = jwt.sign(
         {
+            id: user.id,
             userId: user.id,
             email: user.email,
-            username: user.username,
+            username: user.username || user.email?.split('@')[0]?.toLowerCase() || 'user',
+            role: user.role || 'user',
             type: 'customer'
         },
         config.jwt.secret,
@@ -52,24 +54,28 @@ const issueAuthResponse = (res, user, rememberMe = false, message = 'Login succe
 
 const register = async (req, res, next) => {
     try {
-        const { name, email, password, confirmPassword, username, phone } = req.body;
+        const { name, email, password, username, phone } = req.body;
         console.log(`[REQUEST] POST /api/users/register - Email: ${email}`);
+
+        const otpVerified = await userService.hasVerifiedEmailOtp(email);
+        if (!otpVerified) {
+            throw new AppError('Please verify your email using OTP before creating account.', 400, 'ValidationError');
+        }
 
         const user = await userService.createUser({
             name,
             email,
             password,
-            confirmPassword,
             username,
-            phone
+            phone,
+            email_verified: true
         });
 
-        res.status(201).json({
-            success: true,
-            message: 'Registration successful. Please verify your email using OTP.',
-            requiresEmailVerification: true,
-            data: user
-        });
+        await userService.clearEmailVerificationOtp(email);
+
+        const safeUser = userService.sanitizeUser(user);
+        await userService.markLastLogin(user.id);
+        return issueAuthResponse(res, safeUser, true, 'Account created and auto-logged in!');
     } catch (error) {
         console.error(`[ERROR] register: ${error.message}`);
         next(error);
@@ -78,10 +84,11 @@ const register = async (req, res, next) => {
 
 const login = async (req, res, next) => {
     try {
-        const { emailOrUsername, password, rememberMe } = req.body;
-        console.log(`[REQUEST] POST /api/users/login - Identifier: ${emailOrUsername}`);
+        const { emailOrUsername, email, loginIdentifier, password, rememberMe } = req.body;
+        const identifier = emailOrUsername || email || loginIdentifier;
+        console.log(`[REQUEST] POST /api/users/login - Identifier: ${identifier}`);
 
-        if (!emailOrUsername || !String(emailOrUsername).trim()) {
+        if (!identifier || !String(identifier).trim()) {
             throw new AppError('Email or username is required', 400, 'ValidationError');
         }
 
@@ -89,22 +96,32 @@ const login = async (req, res, next) => {
             throw new AppError('Password is required', 400, 'ValidationError');
         }
 
-        const user = userService.findUserByEmailOrUsername(emailOrUsername);
-        if (!user) {
-            throw new AppError('Invalid credentials', 401, 'AuthError');
+        // Make login async compatible with service
+        const fullUser = await userService.findUserByEmailOrUsernameAsync(identifier);
+        if (!fullUser) {
+            throw new AppError('User not registered', 401, 'AuthError');
         }
 
-        const isValidPassword = await userService.validatePassword(user.id, password);
+        const isValidPassword = await userService.validatePassword(fullUser.id, password);
         if (!isValidPassword) {
-            throw new AppError('Invalid credentials', 401, 'AuthError');
+            throw new AppError('Wrong password', 401, 'AuthError');
         }
 
-        if (user.isEmailVerified === false) {
-            throw new AppError('Email not verified. Please verify OTP first.', 403, 'AuthError');
+        // Legacy data compatibility:
+        // older registrations may have is_email_verified=false even after successful signup.
+        const isEmailVerifiedFieldPresent = Object.prototype.hasOwnProperty.call(fullUser, 'is_email_verified');
+        const isEmailVerifiedValue = Number(fullUser?.is_email_verified) === 1 || fullUser?.is_email_verified === true;
+        if (isEmailVerifiedFieldPresent && !isEmailVerifiedValue) {
+            try {
+                await userService.setVerified(fullUser.email);
+                fullUser.is_email_verified = true;
+            } catch (verifyError) {
+                console.warn('[Auth] Could not auto-mark email verified:', verifyError.message);
+            }
         }
 
-        userService.markLastLogin(user.id);
-        const safeUser = userService.sanitizeUser(userService.findUserById(user.id));
+        await userService.markLastLogin(fullUser.id);
+        const safeUser = userService.sanitizeUser(await userService.findUserByIdAsync(fullUser.id));
         return issueAuthResponse(res, safeUser, !!rememberMe);
     } catch (error) {
         console.error(`[ERROR] login: ${error.message}`);
@@ -161,7 +178,7 @@ const logout = async (req, res, next) => {
 const validateToken = async (req, res, next) => {
     try {
         const userId = req.user.userId;
-        const user = userService.findUserById(userId);
+        const user = await userService.findUserByIdAsync(userId);
 
         if (!user) {
             throw new AppError('User not found', 404, 'NotFoundError');
@@ -186,7 +203,7 @@ const getProfile = async (req, res, next) => {
         const userId = req.user.userId;
         console.log(`[REQUEST] GET /api/users/profile - User: ${userId}`);
 
-        const user = userService.findUserById(userId);
+        const user = await userService.findUserByIdAsync(userId);
         if (!user) {
             throw new AppError('User not found', 404, 'NotFoundError');
         }
@@ -207,7 +224,7 @@ const updateProfile = async (req, res, next) => {
         const { name, email, username, phone } = req.body;
         console.log(`[REQUEST] PUT /api/users/profile - User: ${userId}`);
 
-        const updatedUser = userService.updateUser(userId, { name, email, username, phone });
+        const updatedUser = await userService.updateUser(userId, { name, email, username, phone });
 
         res.status(200).json({
             success: true,
@@ -250,13 +267,7 @@ const changePassword = async (req, res, next) => {
 const getAddresses = async (req, res, next) => {
     try {
         const userId = req.user.userId;
-        const user = userService.findUserById(userId);
-
-        if (!user) {
-            throw new AppError('User not found', 404, 'NotFoundError');
-        }
-
-        const addresses = user.addresses || [];
+        const addresses = await userService.listAddresses(userId);
         res.status(200).json({
             success: true,
             count: addresses.length,
@@ -287,11 +298,11 @@ const addAddress = async (req, res, next) => {
             isDefault: !!isDefault
         };
 
-        const updatedUser = userService.addAddress(userId, address);
+        const addresses = await userService.addAddress(userId, address);
         res.status(201).json({
             success: true,
             message: 'Address added successfully',
-            data: updatedUser.addresses
+            data: addresses
         });
     } catch (error) {
         console.error(`[ERROR] addAddress: ${error.message}`);
@@ -303,12 +314,12 @@ const removeAddress = async (req, res, next) => {
     try {
         const userId = req.user.userId;
         const { addressId } = req.params;
-        const updatedUser = userService.removeAddress(userId, addressId);
+        const addresses = await userService.removeAddress(userId, addressId);
 
         res.status(200).json({
             success: true,
             message: 'Address removed successfully',
-            data: updatedUser.addresses
+            data: addresses
         });
     } catch (error) {
         console.error(`[ERROR] removeAddress: ${error.message}`);
@@ -319,13 +330,7 @@ const removeAddress = async (req, res, next) => {
 const getWishlist = async (req, res, next) => {
     try {
         const userId = req.user.userId;
-        const user = userService.findUserById(userId);
-
-        if (!user) {
-            throw new AppError('User not found', 404, 'NotFoundError');
-        }
-
-        const wishlist = user.wishlist || [];
+        const wishlist = await userService.listWishlist(userId);
         res.status(200).json({
             success: true,
             count: wishlist.length,
@@ -346,11 +351,11 @@ const addToWishlist = async (req, res, next) => {
             throw new AppError('Product ID is required', 400, 'ValidationError');
         }
 
-        const updatedUser = userService.addToWishlist(userId, productId);
+        const wishlist = await userService.addToWishlist(userId, productId);
         res.status(201).json({
             success: true,
             message: 'Added to wishlist',
-            data: updatedUser.wishlist
+            data: wishlist
         });
     } catch (error) {
         console.error(`[ERROR] addToWishlist: ${error.message}`);
@@ -362,12 +367,12 @@ const removeFromWishlist = async (req, res, next) => {
     try {
         const userId = req.user.userId;
         const { productId } = req.params;
-        const updatedUser = userService.removeFromWishlist(userId, productId);
+        const wishlist = await userService.removeFromWishlist(userId, productId);
 
         res.status(200).json({
             success: true,
             message: 'Removed from wishlist',
-            data: updatedUser.wishlist
+            data: wishlist
         });
     } catch (error) {
         console.error(`[ERROR] removeFromWishlist: ${error.message}`);
@@ -377,7 +382,7 @@ const removeFromWishlist = async (req, res, next) => {
 
 const requestEmailOtp = async (req, res, next) => {
     try {
-        const { email } = req.body;
+        const email = String(req.body?.email || '').trim().toLowerCase();
         if (!email) {
             throw new AppError('Email is required', 400, 'ValidationError');
         }
@@ -385,7 +390,8 @@ const requestEmailOtp = async (req, res, next) => {
         const result = await userService.requestEmailVerificationOtp(email);
         res.status(200).json({
             success: true,
-            message: result.message
+            message: result.message,
+            data: result.data
         });
     } catch (error) {
         console.error(`[ERROR] requestEmailOtp: ${error.message}`);
@@ -395,7 +401,8 @@ const requestEmailOtp = async (req, res, next) => {
 
 const verifyEmailOtp = async (req, res, next) => {
     try {
-        const { email, otp } = req.body;
+        const email = String(req.body?.email || '').trim().toLowerCase();
+        const otp = String(req.body?.otp || '').trim();
         if (!email || !otp) {
             throw new AppError('Email and OTP are required', 400, 'ValidationError');
         }
@@ -454,6 +461,46 @@ const resetPassword = async (req, res, next) => {
     }
 };
 
+/**
+ * Check if email already exists before sending OTP
+ * Returns {success, message} - stops signup flow on duplicate
+ */
+const checkEmailDuplicate = async (req, res, next) => {
+    try {
+        const { email } = req.body;
+        console.log(`[REQUEST] POST /api/users/check-email - Email: ${email}`);
+
+        if (!email || !String(email).trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email is required'
+            });
+        }
+
+        const normalizedEmail = String(email).trim().toLowerCase();
+        const existingUser = await userService.findUserByEmail(normalizedEmail);
+
+        if (existingUser) {
+            console.log(`[DUPLICATE] Email already registered: ${normalizedEmail}`);
+            return res.status(200).json({  // 200 for frontend consistency
+                success: false,
+                message: 'Email already registered'
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            message: 'Email available'
+        });
+    } catch (error) {
+        console.error(`[ERROR] checkEmailDuplicate: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            message: 'Server error checking email availability'
+        });
+    }
+};
+
 module.exports = {
     register,
     login,
@@ -473,5 +520,6 @@ module.exports = {
     requestEmailOtp,
     verifyEmailOtp,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    checkEmailDuplicate
 };

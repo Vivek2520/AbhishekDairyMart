@@ -2,60 +2,1138 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Buy dairy products online in your area">
-    <title>Abhishek Dairy Mart – Login</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Login to your grocery, dairy, and daily essentials account." />
+  <title>Login - Abhishek Grocery Mart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #1E88E5;
+      --primary-deep: #0f4f95;
+      --primary-soft: #8cd0ff;
+      --accent: #43A047;
+      --accent-deep: #2f8335;
+      --ink: #123f61;
+      --muted: #5f8199;
+      --line: #d8e9f6;
+      --surface: #f5fbff;
+      --card-shadow: 0 18px 38px rgba(16, 57, 89, 0.16);
+      --soft-shadow: 0 8px 18px rgba(16, 57, 89, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 8% 0%, #ebf6ff 0%, #f7fbff 45%, #fff 100%);
+      color: var(--ink);
+      font-family: "Outfit", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .login-page {
+      position: relative;
+      min-height: 100svh;
+      overflow-x: hidden;
+      isolation: isolate;
+    }
+
+    .login-page::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 56vh;
+      background: linear-gradient(150deg, var(--primary-deep) 0%, var(--primary) 46%, var(--primary-soft) 100%);
+      z-index: -2;
+    }
+
+    .login-page::after {
+      content: "";
+      position: absolute;
+      left: -9%;
+      right: -9%;
+      top: calc(56vh - 68px);
+      height: 175px;
+      background: linear-gradient(145deg, rgba(67, 160, 71, 0.3), rgba(154, 223, 157, 0.42), rgba(219, 247, 221, 0.7));
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      transform: rotate(-2deg);
+      z-index: -1;
+    }
+
+    .canvas {
+      width: min(1240px, 100%);
+      margin: 0 auto;
+      padding: 1rem;
+      display: grid;
+      gap: 1rem;
+      min-height: 100svh;
+    }
+
+    .intro {
+      color: #f4fbff;
+      max-width: 620px;
+      padding-top: 0.88rem;
+    }
+
+    .intro-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      background: rgba(255, 255, 255, 0.18);
+      padding: 0.34rem 0.7rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      margin-bottom: 0.8rem;
+      box-shadow: 0 14px 28px rgba(10, 60, 110, 0.18);
+    }
+
+    .intro-tag::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #9ae6b4;
+      box-shadow: 0 0 0 6px rgba(154, 230, 180, 0.16);
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1.03;
+      letter-spacing: -0.02em;
+    }
+
+    .intro p {
+      margin: 0.72rem 0 0;
+      color: rgba(246, 252, 255, 0.96);
+      font-size: 0.95rem;
+      line-height: 1.53;
+      max-width: 44ch;
+    }
+
+    .intro-points {
+      margin-top: 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .intro-points span {
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.15);
+      font-size: 0.69rem;
+      font-weight: 600;
+      padding: 0.36rem 0.62rem;
+    }
+
+    .form-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .form-card {
+      position: relative;
+      overflow: hidden;
+      width: min(100%, 435px);
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.97);
+      box-shadow: 0 26px 55px rgba(16, 57, 89, 0.18);
+      padding: 1.2rem;
+      backdrop-filter: blur(3px);
+    }
+
+    .form-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 5px;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+    }
+
+    .form-card h2 {
+      margin: 0;
+      color: #15486d;
+      font-size: clamp(1.55rem, 4vw, 1.95rem);
+      letter-spacing: -0.02em;
+      line-height: 1.12;
+    }
+
+    .subtitle {
+      margin: 0.55rem 0 0.95rem;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+      max-width: 44ch;
+    }
+
+    .form-message {
+      display: none;
+      margin-bottom: 0.84rem;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      padding: 0.66rem 0.82rem;
+      font-size: 0.78rem;
+      line-height: 1.38;
+      font-weight: 600;
+    }
+
+    .form-message.show {
+      display: block;
+    }
+
+    .form-message.info {
+      background: #eaf4ff;
+      color: #195f9b;
+      border-color: #c6dff8;
+    }
+
+    .form-message.success {
+      background: #eaf8ec;
+      color: #2d7f3b;
+      border-color: #c8eacd;
+    }
+
+    .form-message.error {
+      background: #fff0f0;
+      color: #b94141;
+      border-color: #f3c8c8;
+    }
+
+    #loginForm {
+      display: grid;
+      gap: 0.74rem;
+    }
+
+    .field {
+      position: relative;
+      display: block;
+    }
+
+    .field input[type="text"],
+    .field input[type="password"] {
+      width: 100%;
+      height: 54px;
+      border-radius: 14px;
+      border: 1.3px solid #cde3f4;
+      background: #fff;
+      color: #103f63;
+      font: inherit;
+      font-size: 0.92rem;
+      padding: 0 2.74rem 0 2.8rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .field input::placeholder {
+      color: #90aac0;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(30, 136, 229, 0.16);
+    }
+
+    .field input:hover {
+      border-color: #bfd8ea;
+    }
+
+    .field-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: #5d87ab;
+      pointer-events: none;
+      transition: color 0.2s ease;
+    }
+
+    .field:focus-within .field-icon {
+      color: var(--primary);
+    }
+
+    .validation-icon {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      width: 19px;
+      height: 19px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 800;
+      opacity: 0;
+      transform: translateY(-50%) scale(0.8);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .validation-icon.visible {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .field.has-toggle input {
+      padding-right: 82px;
+    }
+
+    .field.has-toggle .validation-icon {
+      right: 43px;
+    }
+
+    .toggle-password {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #4e7090;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .toggle-password:hover {
+      background: #edf6ff;
+      color: #23619a;
+    }
+
+    .toggle-password:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.16);
+    }
+
+    .eye-open,
+    .eye-off {
+      width: 18px;
+      height: 18px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .remember-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-top: 0.03rem;
+      flex-wrap: wrap;
+    }
+
+    .remember {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.48rem;
+      color: #4f718d;
+      font-size: 0.83rem;
+      font-weight: 500;
+    }
+
+    .remember input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .login-btn {
+      width: 100%;
+      height: 56px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #5ec362 0%, var(--accent) 62%, var(--accent-deep) 100%);
+      color: #fff;
+      font: inherit;
+      font-size: 0.97rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.52rem;
+      box-shadow: 0 14px 28px rgba(67, 160, 71, 0.33);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .login-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 32px rgba(67, 160, 71, 0.36);
+    }
+
+    .login-btn:disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.36);
+      border-top-color: #fff;
+      animation: spin 0.9s linear infinite;
+      display: none;
+    }
+
+    .login-btn.loading .spinner {
+      display: inline-block;
+    }
+
+    .signup-link-wrap {
+      margin: 0.9rem 0 0.08rem;
+      text-align: center;
+      color: #5d7b95;
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+
+    .signup-link-wrap a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .signup-link-wrap a:hover {
+      text-decoration: underline;
+    }
+
+    .products {
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      box-shadow: 0 10px 22px rgba(21, 76, 121, 0.1);
+      padding: 0.88rem;
+    }
+
+    .products h3 {
+      margin: 0;
+      color: #194e79;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .products p {
+      margin: 0.32rem 0 0.82rem;
+      color: #67849d;
+      font-size: 0.8rem;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.58rem;
+    }
+
+    .product-tile {
+      min-height: 112px;
+      border-radius: 13px;
+      border: 1px solid #e4edf7;
+      background: #fff;
+      box-shadow: 0 7px 14px rgba(20, 78, 121, 0.08);
+      padding: 0.46rem 0.4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .product-tile:hover {
+      transform: translateY(-3px);
+      border-color: #cfe0ef;
+      box-shadow: 0 14px 24px rgba(20, 78, 121, 0.12);
+    }
+
+    .product-tile img {
+      width: 100%;
+      max-width: 78px;
+      height: 64px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 9px rgba(20, 78, 121, 0.16));
+    }
+
+    .product-tile span {
+      color: #2a4c66;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .product-pack {
+      width: 100%;
+      height: 64px;
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: 0 0.34rem;
+      text-align: center;
+      color: #fff;
+      font-size: 0.66rem;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .product-pack::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(152deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0));
+    }
+
+    .product-pack.atta {
+      background: linear-gradient(135deg, #f8b45a, #df8a31);
+    }
+
+    .product-pack.oil {
+      background: linear-gradient(135deg, #f4bb42, #d98e1c);
+    }
+
+    .product-pack.sugar {
+      background: linear-gradient(135deg, #8ecbff, #5daaf5);
+    }
+
+    .product-pack.tea {
+      background: linear-gradient(135deg, #52b659, #2f8034);
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      right: 12px;
+      z-index: 50;
+      display: grid;
+      gap: 0.52rem;
+      max-width: min(92vw, 350px);
+    }
+
+    .toast {
+      border-radius: 12px;
+      color: #fff;
+      padding: 0.62rem 0.84rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 11px 19px rgba(11, 29, 46, 0.24);
+      opacity: 0;
+      transform: translateX(14px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .toast.success {
+      background: #2f9d44;
+    }
+
+    .toast.error {
+      background: #d84343;
+    }
+
+    .toast.info {
+      background: var(--primary);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (min-width: 640px) {
+      .canvas {
+        padding: 1.15rem;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 980px) {
+      .login-page::before {
+        height: 62vh;
+      }
+
+      .login-page::after {
+        top: calc(62vh - 70px);
+      }
+
+      .canvas {
+        padding: 1.35rem;
+        gap: 1.15rem;
+        grid-template-columns: minmax(0, 1.12fr) minmax(380px, 0.88fr);
+        grid-template-areas:
+          "intro form"
+          "products products";
+      }
+
+      .intro {
+        grid-area: intro;
+        padding-top: 2rem;
+      }
+
+      .form-wrap {
+        grid-area: form;
+        justify-content: flex-end;
+        align-items: start;
+        padding-top: 0.8rem;
+      }
+
+      .products {
+        grid-area: products;
+        padding: 0.98rem;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .canvas {
+        max-width: 430px;
+        padding: 0.74rem;
+      }
+
+      .login-page::before {
+        height: 53vh;
+      }
+
+      .login-page::after {
+        top: calc(53vh - 66px);
+      }
+
+      .intro h1 {
+        font-size: 1.96rem;
+      }
+
+      .intro-points span {
+        font-size: 0.64rem;
+      }
+
+      .form-card,
+      .products {
+        border-radius: 18px;
+      }
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
 </head>
 
-<body data-page="login" class="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-    <main class="w-full max-w-md bg-white rounded-2xl shadow-lg p-6">
-        <h1 class="text-2xl font-bold text-slate-800 mb-2">Customer Login</h1>
-        <p class="text-slate-600 mb-6">Sign in to access your account and continue shopping.</p>
+<body data-page="login">
+  <div class="login-page">
+    <main class="canvas">
+      <section class="intro" aria-label="Login introduction">
+        <span class="intro-tag">Trusted Grocery Platform</span>
+        <h1>Welcome Back</h1>
+        <p>Login to continue shopping fresh groceries, dairy, and daily essentials with fast doorstep delivery.</p>
+        <div class="intro-points" aria-hidden="true">
+          <span>Secure Sign In</span>
+          <span>Easy Reorder</span>
+          <span>Fast Checkout</span>
+        </div>
+      </section>
 
-        <div id="formMessage" class="hidden mb-4"></div>
+      <section class="form-wrap" aria-label="Login form">
+        <article class="form-card">
+          <h2>Sign In</h2>
+          <p class="subtitle">Access your account and continue your daily shopping in seconds.</p>
 
-        <form id="loginForm" class="space-y-4">
-            <div>
-                <label for="loginIdentifier" class="block text-sm font-medium text-slate-700 mb-1">Email or
-                    Username</label>
-                <input id="loginIdentifier" type="text" required
-                    class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div>
-                <label for="loginPassword" class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-                <input id="loginPassword" type="password" required
-                    class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
+          <div id="formMessage" class="form-message" role="status" aria-live="polite"></div>
 
-            <label class="flex items-center gap-2 text-sm text-slate-700">
-                <input id="rememberMe" type="checkbox" class="rounded border-slate-300">
-                Remember Me
+          <form id="loginForm" novalidate>
+            <label class="field" for="loginIdentifier">
+              <span class="sr-only">Email or Username</span>
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21a8 8 0 0 0-16 0"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input id="loginIdentifier" type="text" placeholder="Email or Username" autocomplete="username"
+                required />
+              <span class="validation-icon" aria-hidden="true"></span>
             </label>
 
-            <button type="submit"
-                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg py-2.5">
-                Login
+            <label class="field has-toggle" for="loginPassword">
+              <span class="sr-only">Password</span>
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="10" width="16" height="10" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+              </svg>
+              <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password"
+                required />
+              <button type="button" id="togglePassword" class="toggle-password" aria-label="Show password">
+                <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="eye-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C5.5 20 2 12 2 12a20.29 20.29 0 0 1 5.06-6.94"></path>
+                  <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 8 10 8a20.88 20.88 0 0 1-2.16 3.19"></path>
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+              <span class="validation-icon" aria-hidden="true"></span>
+            </label>
+
+            <div class="remember-row">
+              <label class="remember" for="rememberMe">
+                <input id="rememberMe" type="checkbox" />
+                <span>Remember Me</span>
+              </label>
+            </div>
+
+            <button type="submit" id="loginBtn" class="login-btn" disabled>
+              <span id="btnSpinner" class="spinner" aria-hidden="true"></span>
+              <span id="btnText">Sign In</span>
             </button>
-        </form>
+          </form>
 
-        <div class="my-4 flex items-center gap-3 text-slate-400 text-sm">
-            <span class="h-px bg-slate-200 flex-1"></span>
-            or
-            <span class="h-px bg-slate-200 flex-1"></span>
+          <p class="signup-link-wrap">Don't have an account? <a href="signup.html">Create Account</a></p>
+        </article>
+      </section>
+
+      <section class="products" aria-label="Branded grocery products">
+        <h3>Daily Essentials Showcase</h3>
+        <p>Milk, atta, oil, sugar, tea, and fresh dairy items arranged for quick ordering.</p>
+        <div class="product-grid">
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Taaza%20Homogenised%20Toned%20Milk.jpeg" alt="Amul Taaza Milk" />
+            <span>Amul Taaza Milk</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack atta">Aashirvaad Atta</div>
+            <span>Wheat Flour</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack oil">Fortune Sunlite Oil</div>
+            <span>Refined Oil</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack sugar">Madhur Sugar</div>
+            <span>Fine Sugar</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack tea">Tata Tea Gold</div>
+            <span>Premium Tea</span>
+          </article>
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Butter.png" alt="Amul Butter" />
+            <span>Amul Butter</span>
+          </article>
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Cheese%20pouch.png" alt="Amul Cheese Pouch" />
+            <span>Amul Cheese</span>
+          </article>
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Curd%20Creamy%20%26%20Tasty%20Pouch.png" alt="Amul Curd" />
+            <span>Amul Curd</span>
+          </article>
         </div>
-
-        <div id="googleLoginButton" class="flex justify-center"></div>
-
-        <div class="mt-6 flex justify-between text-sm">
-            <a href="/forgot-password" class="text-blue-600 hover:underline">Forgot password?</a>
-            <a href="/signup" class="text-blue-600 hover:underline">Create account</a>
-        </div>
+      </section>
     </main>
+  </div>
 
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script type="module" src="/public/js/authPages.js"></script>
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="assets/js/runtimeConfig.js"></script>
+  <script>
+    const els = {
+      loginForm: document.getElementById('loginForm'),
+      identifier: document.getElementById('loginIdentifier'),
+      password: document.getElementById('loginPassword'),
+      rememberMe: document.getElementById('rememberMe'),
+      togglePassword: document.getElementById('togglePassword'),
+      eyeOpen: document.querySelector('.eye-open'),
+      eyeOff: document.querySelector('.eye-off'),
+      loginBtn: document.getElementById('loginBtn'),
+      btnSpinner: document.getElementById('btnSpinner'),
+      btnText: document.getElementById('btnText'),
+      formMessage: document.getElementById('formMessage'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    const API_BASES = (() => {
+      const explicit = String(window.API_BASE_URL || '').trim();
+      const bases = [];
+      const push = (value) => {
+        const normalized = String(value || '').trim().replace(/\/+$/, '');
+        if (normalized && !bases.includes(normalized)) bases.push(normalized);
+      };
+
+      if (explicit) {
+        push(explicit);
+        return bases;
+      }
+
+      const { hostname, port, protocol } = window.location;
+      if (protocol === 'file:') {
+        push('http://localhost:5000/api');
+        push('http://127.0.0.1:5000/api');
+        return bases;
+      }
+
+      push('/api');
+      if (port && port !== '5000' && protocol !== 'https:') {
+        push(`http://${hostname}:5000/api`);
+        push('http://localhost:5000/api');
+        push('http://127.0.0.1:5000/api');
+      }
+      return bases;
+    })();
+
+    const API_TIMEOUT_MS = 8000;
+    const AUTH_SESSION_KEY = 'auth_session';
+
+    function getQueryParam(name) {
+      return new URLSearchParams(window.location.search).get(name);
+    }
+
+    function getSafeReturnTo() {
+      const raw = getQueryParam('returnTo');
+      if (!raw) return null;
+
+      try {
+        const decoded = decodeURIComponent(raw);
+        return decoded.startsWith('/') ? decoded : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function getLoginReason() {
+      return String(getQueryParam('reason') || '').trim().toLowerCase();
+    }
+
+    function updateReturnLinks() {
+      const signupLink = document.querySelector('.signup-link-wrap a');
+      if (!signupLink) return;
+
+      const params = new URLSearchParams();
+      const returnTo = getSafeReturnTo();
+      const reason = getLoginReason();
+
+      if (returnTo) {
+        params.set('returnTo', returnTo);
+      }
+
+      if (reason) {
+        params.set('reason', reason);
+      }
+
+      signupLink.href = `signup.html${params.toString() ? `?${params.toString()}` : ''}`;
+    }
+
+    function showContextMessage() {
+      const signupSuccess = getQueryParam('signup') === 'success';
+      const reason = getLoginReason();
+
+      if (signupSuccess && reason === 'checkout') {
+        const message = 'Account created successfully. Please sign in to continue your order.';
+        showToast(message, 'success');
+        showFormMessage(message, 'success');
+        return;
+      }
+
+      if (signupSuccess) {
+        const message = 'Account created successfully. Please sign in to continue.';
+        showToast(message, 'success');
+        showFormMessage(message, 'success');
+        return;
+      }
+
+      if (reason === 'checkout') {
+        const message = 'Please login to continue your order.';
+        showToast(message, 'info');
+        showFormMessage(message, 'info');
+      }
+    }
+
+    function updateValidation(field, isValid) {
+      const icon = field?.parentElement?.querySelector('.validation-icon');
+      if (!icon) return;
+      icon.textContent = isValid ? '✓' : '';
+      icon.classList.toggle('visible', !!isValid);
+    }
+
+    function isFormReady() {
+      const idValid = String(els.identifier?.value || '').trim().length > 0;
+      const pwValid = String(els.password?.value || '').length >= 6;
+      return idValid && pwValid;
+    }
+
+    function toggleSubmitBtn() {
+      if (!els.loginBtn) return;
+      els.loginBtn.disabled = !isFormReady();
+    }
+
+    if (els.identifier) {
+      els.identifier.addEventListener('blur', (e) => {
+        updateValidation(e.target, String(e.target.value || '').trim().length > 0);
+        toggleSubmitBtn();
+      });
+      els.identifier.addEventListener('input', toggleSubmitBtn);
+    }
+
+    if (els.password) {
+      els.password.addEventListener('input', () => {
+        updateValidation(els.password, String(els.password.value || '').length >= 6);
+        toggleSubmitBtn();
+      });
+      els.password.addEventListener('blur', () => {
+        updateValidation(els.password, String(els.password.value || '').length >= 6);
+      });
+    }
+
+    if (els.togglePassword && els.password) {
+      els.togglePassword.addEventListener('click', () => {
+        const revealing = els.password.type === 'password';
+        els.password.type = revealing ? 'text' : 'password';
+        els.eyeOpen?.classList.toggle('hidden', revealing);
+        els.eyeOff?.classList.toggle('hidden', !revealing);
+        els.togglePassword.setAttribute('aria-label', revealing ? 'Hide password' : 'Show password');
+      });
+    }
+
+    function showToast(message, type = 'info') {
+      if (!els.toastContainer) return;
+      const toast = document.createElement('div');
+      const kind = ['success', 'error', 'info'].includes(type) ? type : 'info';
+      toast.className = `toast ${kind}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => toast.classList.add('show'));
+
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+
+    function showFormMessage(message, type = 'info') {
+      if (!els.formMessage) return;
+      const allowed = ['success', 'error', 'info'];
+      els.formMessage.classList.remove('info', 'success', 'error');
+      els.formMessage.classList.add('show', allowed.includes(type) ? type : 'info');
+      els.formMessage.textContent = message;
+    }
+
+    function hideFormMessage() {
+      if (!els.formMessage) return;
+      els.formMessage.classList.remove('show', 'info', 'success', 'error');
+      els.formMessage.textContent = '';
+    }
+
+    function setSubmitting(submitting) {
+      if (!els.loginBtn || !els.btnText) return;
+      els.loginBtn.disabled = !!submitting;
+      els.loginBtn.classList.toggle('loading', !!submitting);
+      els.btnText.textContent = submitting ? 'Signing In...' : 'Sign In';
+      if (!submitting) toggleSubmitBtn();
+    }
+
+    function isNetworkError(error) {
+      const message = String(error?.message || '').toLowerCase();
+      return message.includes('failed to fetch') || message.includes('networkerror') || message.includes('load failed') || message.includes('aborted') || message.includes('timeout');
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal, credentials: 'same-origin' });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function submitLogin(payload) {
+      let lastError = null;
+      for (const apiBase of API_BASES) {
+        try {
+          const response = await fetchWithTimeout(`${apiBase}/users/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const result = await response.json().catch(() => ({}));
+
+          if (response.ok && result?.success) return { result, apiBase };
+
+          if (response.status === 404 || response.status === 405) {
+            lastError = new Error(`Backend route not reachable (${response.status})`);
+            continue;
+          }
+
+          throw new Error(result.message || `Login failed (${response.status})`);
+        } catch (error) {
+          if (isNetworkError(error)) {
+            lastError = error;
+            continue;
+          }
+          throw error;
+        }
+      }
+
+      throw lastError || new Error('Unable to reach backend login endpoint');
+    }
+
+    function clearLegacyAuthKeys() {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
+      sessionStorage.removeItem('auth_token');
+      sessionStorage.removeItem('auth_user');
+    }
+
+    function saveLoginSession(result, rememberMe) {
+      const token = result?.token || null;
+      if (!token) throw new Error('Login response missing token');
+
+      const fallbackExpiryMs = rememberMe ? (30 * 24 * 60 * 60 * 1000) : (24 * 60 * 60 * 1000);
+      const expiresAt = result?.session?.expiresAt || new Date(Date.now() + fallbackExpiryMs).toISOString();
+
+      const sessionPayload = {
+        token,
+        expiresAt,
+        user: result?.data || null,
+        rememberMe: !!rememberMe
+      };
+
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      clearLegacyAuthKeys();
+
+      if (rememberMe) {
+        localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionPayload));
+      } else {
+        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionPayload));
+      }
+    }
+
+    function getHomeRedirectUrl(apiBase) {
+      if (window.location.protocol === 'file:') return 'index.html';
+
+      try {
+        if (apiBase && /^https?:\/\//i.test(apiBase)) {
+          return new URL('/', new URL(apiBase)).href;
+        }
+      } catch (_) {
+        // fallback below
+      }
+
+      return '/';
+    }
+
+    function getPostLoginRedirectUrl(apiBase) {
+      return getSafeReturnTo() || getHomeRedirectUrl(apiBase);
+    }
+
+    function redirectAfterLogin(apiBase) {
+      window.location.href = getPostLoginRedirectUrl(apiBase);
+    }
+
+    async function handleLoginSubmit(event) {
+      event.preventDefault();
+
+      if (!isFormReady()) {
+        showToast('Please enter email/username and password', 'error');
+        showFormMessage('Please enter email/username and password', 'error');
+        return;
+      }
+
+      const payload = {
+        emailOrUsername: String(els.identifier?.value || '').trim(),
+        password: String(els.password?.value || ''),
+        rememberMe: !!els.rememberMe?.checked
+      };
+
+      setSubmitting(true);
+      hideFormMessage();
+
+      try {
+        const { result, apiBase } = await submitLogin(payload);
+        saveLoginSession(result, payload.rememberMe);
+
+        showToast('Login successful', 'success');
+        showFormMessage('Login successful', 'success');
+
+        setTimeout(() => {
+          redirectAfterLogin(apiBase);
+        }, 900);
+      } catch (error) {
+        const message = String(error?.message || '');
+        if (isNetworkError(error) || message.toLowerCase().includes('unable to reach backend')) {
+          const serverMsg = 'Cannot connect to server. Start backend on http://localhost:5000';
+          showToast(serverMsg, 'error');
+          showFormMessage(serverMsg, 'error');
+          return;
+        }
+        showToast(message || 'Login failed', 'error');
+        showFormMessage(message || 'Login failed', 'error');
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
+    if (els.loginForm) {
+      els.loginForm.addEventListener('submit', handleLoginSubmit);
+      els.loginForm.addEventListener('input', toggleSubmitBtn);
+    }
+
+    updateReturnLinks();
+    showContextMessage();
+    toggleSubmitBtn();
+  </script>
 </body>
 
 </html>

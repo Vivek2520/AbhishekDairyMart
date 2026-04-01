@@ -2,264 +2,1946 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Join Abhishek Dairy Mart - Fresh Dairy & Daily Essentials Delivered">
-    <title>Sign Up - Abhishek Dairy Mart</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Create your grocery, dairy, and daily essentials account." />
+  <title>Create Account - Abhishek Grocery Mart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #1E88E5;
+      --primary-deep: #0f4f95;
+      --primary-soft: #8cd0ff;
+      --accent: #43A047;
+      --accent-deep: #2f8335;
+      --ink: #123f61;
+      --muted: #5f8199;
+      --line: #d8e9f6;
+      --surface: #f5fbff;
+      --card-shadow: 0 18px 38px rgba(16, 57, 89, 0.16);
+      --soft-shadow: 0 8px 18px rgba(16, 57, 89, 0.12);
+    }
 
-        html,
-        body {
-            height: 100vh;
-            margin: 0;
-            padding: 0;
-            overflow-x: hidden;
-        }
+    * {
+      box-sizing: border-box;
+    }
 
-        body {
-            font-family: 'Inter', sans-serif;
-            background-image: url('./../../Website.jpeg');
-            background-attachment: fixed;
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
-            position: relative;
-        }
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 8% 0%, #ebf6ff 0%, #f7fbff 45%, #fff 100%);
+      color: var(--ink);
+      font-family: "Outfit", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
 
-        /* Overlay for readability */
-        .page-overlay::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.2);
-            z-index: 1;
-        }
-    </style>
+    .signup-page {
+      position: relative;
+      min-height: 100svh;
+      overflow-x: hidden;
+      isolation: isolate;
+    }
+
+    .signup-page::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 56vh;
+      background: linear-gradient(150deg, var(--primary-deep) 0%, var(--primary) 46%, var(--primary-soft) 100%);
+      z-index: -2;
+    }
+
+    .signup-page::after {
+      content: "";
+      position: absolute;
+      left: -9%;
+      right: -9%;
+      top: calc(56vh - 68px);
+      height: 175px;
+      background: linear-gradient(145deg, rgba(67, 160, 71, 0.3), rgba(154, 223, 157, 0.42), rgba(219, 247, 221, 0.7));
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      transform: rotate(-2deg);
+      z-index: -1;
+    }
+
+    .canvas {
+      width: min(1240px, 100%);
+      margin: 0 auto;
+      padding: 1rem;
+      display: grid;
+      gap: 1rem;
+      min-height: 100svh;
+    }
+
+    .intro {
+      color: #f4fbff;
+      max-width: 620px;
+      padding-top: 0.88rem;
+    }
+
+    .intro-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      background: rgba(255, 255, 255, 0.18);
+      padding: 0.34rem 0.7rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      margin-bottom: 0.8rem;
+      box-shadow: 0 14px 28px rgba(10, 60, 110, 0.18);
+    }
+
+    .intro-tag::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #9ae6b4;
+      box-shadow: 0 0 0 6px rgba(154, 230, 180, 0.16);
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1.03;
+      letter-spacing: -0.02em;
+    }
+
+    .intro p {
+      margin: 0.72rem 0 0;
+      color: rgba(246, 252, 255, 0.96);
+      font-size: 0.95rem;
+      line-height: 1.53;
+      max-width: 44ch;
+    }
+
+    .intro-points {
+      margin-top: 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .intro-points span {
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.15);
+      font-size: 0.69rem;
+      font-weight: 600;
+      padding: 0.36rem 0.62rem;
+    }
+
+    .form-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .form-card {
+      position: relative;
+      overflow: hidden;
+      width: min(100%, 435px);
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.97);
+      box-shadow: 0 26px 55px rgba(16, 57, 89, 0.18);
+      padding: 1.2rem;
+      backdrop-filter: blur(3px);
+    }
+
+    .form-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 5px;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+    }
+
+    .form-card h2 {
+      margin: 0;
+      color: #15486d;
+      font-size: clamp(1.55rem, 4vw, 1.95rem);
+      letter-spacing: -0.02em;
+      line-height: 1.12;
+    }
+
+    .subtitle {
+      margin: 0.55rem 0 0.95rem;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+      max-width: 44ch;
+    }
+
+    .form-message {
+      display: none;
+      margin-bottom: 0.84rem;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      padding: 0.66rem 0.82rem;
+      font-size: 0.78rem;
+      line-height: 1.38;
+      font-weight: 600;
+    }
+
+    .form-message.show {
+      display: block;
+    }
+
+    .form-message.info {
+      background: #eaf4ff;
+      color: #195f9b;
+      border-color: #c6dff8;
+    }
+
+    .form-message.success {
+      background: #eaf8ec;
+      color: #2d7f3b;
+      border-color: #c8eacd;
+    }
+
+    .form-message.error {
+      background: #fff0f0;
+      color: #b94141;
+      border-color: #f3c8c8;
+    }
+
+    #signupForm {
+      display: grid;
+      gap: 0.74rem;
+    }
+
+    .field {
+      position: relative;
+      display: block;
+    }
+
+    .field input[type="text"],
+    .field input[type="email"],
+    .field input[type="tel"],
+    .field input[type="password"] {
+      width: 100%;
+      height: 54px;
+      border-radius: 14px;
+      border: 1.3px solid #cde3f4;
+      background: #fff;
+      color: #103f63;
+      font: inherit;
+      font-size: 0.92rem;
+      padding: 0 2.74rem 0 2.8rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .field input::placeholder {
+      color: #90aac0;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(30, 136, 229, 0.16);
+    }
+
+    .field input:hover {
+      border-color: #bfd8ea;
+    }
+
+    .field input[readonly] {
+      background: #f7fbff;
+      color: #365979;
+      cursor: default;
+    }
+
+    .field-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: #5d87ab;
+      pointer-events: none;
+      transition: color 0.2s ease;
+    }
+
+    .field:focus-within .field-icon {
+      color: var(--primary);
+    }
+
+    .validation-icon {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      width: 19px;
+      height: 19px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 800;
+      opacity: 0;
+      transform: translateY(-50%) scale(0.8);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .validation-icon.visible {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .field.has-toggle input {
+      padding-right: 82px;
+    }
+
+    .field.has-toggle .validation-icon {
+      right: 43px;
+    }
+
+    .toggle-password {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #4e7090;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .toggle-password:hover {
+      background: #edf6ff;
+      color: #23619a;
+    }
+
+    .toggle-password:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.16);
+    }
+
+    .eye-open,
+    .eye-off {
+      width: 18px;
+      height: 18px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .helper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-top: 0.03rem;
+      flex-wrap: wrap;
+    }
+
+    .helper-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.46rem;
+      color: #4f718d;
+      font-size: 0.79rem;
+      font-weight: 600;
+    }
+
+    .helper-note::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 0 5px rgba(67, 160, 71, 0.12);
+    }
+
+    .helper-link {
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .helper-link:hover {
+      text-decoration: underline;
+    }
+
+    .helper-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.36rem 0.68rem;
+      border-radius: 999px;
+      border: 1px solid #cfe3f4;
+      background: #f4faff;
+      color: #2f658d;
+      font-size: 0.73rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .verification-panel {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: max-height 0.42s ease, opacity 0.28s ease, transform 0.28s ease, margin-top 0.28s ease;
+      margin-top: 0;
+      pointer-events: none;
+    }
+
+    .verification-panel.is-open {
+      max-height: 560px;
+      opacity: 1;
+      transform: translateY(0);
+      margin-top: 0.28rem;
+      pointer-events: auto;
+    }
+
+    .verification-shell {
+      border-radius: 18px;
+      border: 1px solid #d7e8f6;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(245, 251, 255, 0.98)),
+        linear-gradient(135deg, rgba(30, 136, 229, 0.08), rgba(67, 160, 71, 0.08));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), var(--soft-shadow);
+      padding: 0.94rem;
+    }
+
+    .verification-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.36rem;
+    }
+
+    .verification-step {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0.3rem 0.66rem;
+      background: rgba(30, 136, 229, 0.1);
+      color: #1e66a7;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .verification-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.34rem;
+      border-radius: 999px;
+      padding: 0.34rem 0.68rem;
+      background: #ebf8ee;
+      color: #2f8338;
+      font-size: 0.73rem;
+      font-weight: 800;
+      border: 1px solid #cfe9d2;
+    }
+
+    .verification-badge::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 0 5px rgba(67, 160, 71, 0.14);
+    }
+
+    .verification-title {
+      margin: 0;
+      color: #174d73;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .verification-copy {
+      margin: 0.32rem 0 0.88rem;
+      color: #62829a;
+      font-size: 0.81rem;
+      line-height: 1.5;
+    }
+
+    .verification-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 0.78rem;
+    }
+
+    .verification-note {
+      color: #5f7e95;
+      font-size: 0.77rem;
+      line-height: 1.45;
+      font-weight: 600;
+      flex: 1 1 160px;
+    }
+
+    .mini-btn {
+      min-width: 122px;
+      height: 46px;
+      border: 0;
+      border-radius: 13px;
+      padding: 0 0.92rem;
+      background: linear-gradient(135deg, #5ec362 0%, var(--accent) 62%, var(--accent-deep) 100%);
+      color: #fff;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      box-shadow: 0 10px 22px rgba(67, 160, 71, 0.22);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .mini-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 13px 24px rgba(67, 160, 71, 0.28);
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.62;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .otp-wrap {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: max-height 0.36s ease, opacity 0.24s ease, transform 0.24s ease, margin-top 0.24s ease;
+      margin-top: 0;
+    }
+
+    .otp-wrap.show {
+      max-height: 280px;
+      opacity: 1;
+      transform: translateY(0);
+      margin-top: 0.92rem;
+    }
+
+    .otp-title {
+      margin: 0 0 0.52rem;
+      color: #1f4d71;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .otp-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.46rem;
+    }
+
+    .otp-input {
+      width: 100%;
+      height: 52px;
+      border-radius: 14px;
+      border: 1.3px solid #cde3f4;
+      background: #fff;
+      color: #123f61;
+      font: inherit;
+      font-size: 1.08rem;
+      font-weight: 800;
+      text-align: center;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .otp-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(30, 136, 229, 0.16);
+      transform: translateY(-1px);
+    }
+
+    .otp-input:disabled {
+      background: #f7fbff;
+      color: #53718d;
+    }
+
+    .otp-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 0.82rem;
+    }
+
+    .resend-btn {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: var(--primary);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: opacity 0.2s ease, color 0.2s ease;
+    }
+
+    .resend-btn:hover:not(:disabled) {
+      color: #165f9c;
+    }
+
+    .resend-btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
+    .otp-feedback {
+      min-height: 1.2rem;
+      margin: 0.5rem 0 0;
+      font-size: 0.77rem;
+      font-weight: 700;
+      line-height: 1.4;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .otp-feedback.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .otp-feedback.info {
+      color: #1d67a4;
+    }
+
+    .otp-feedback.success {
+      color: #2f8338;
+    }
+
+    .otp-feedback.error {
+      color: #c34b4b;
+    }
+
+    .signup-btn {
+      width: 100%;
+      height: 56px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #5ec362 0%, var(--accent) 62%, var(--accent-deep) 100%);
+      color: #fff;
+      font: inherit;
+      font-size: 0.97rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.52rem;
+      box-shadow: 0 14px 28px rgba(67, 160, 71, 0.33);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .signup-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 32px rgba(67, 160, 71, 0.36);
+    }
+
+    .signup-btn:disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.36);
+      border-top-color: #fff;
+      animation: spin 0.9s linear infinite;
+      display: none;
+    }
+
+    .signup-btn.loading .spinner {
+      display: inline-block;
+    }
+
+    .login-link-wrap {
+      margin: 0.9rem 0 0.08rem;
+      text-align: center;
+      color: #5d7b95;
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+
+    .login-link-wrap a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .login-link-wrap a:hover {
+      text-decoration: underline;
+    }
+
+    .products {
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      box-shadow: 0 10px 22px rgba(21, 76, 121, 0.1);
+      padding: 0.88rem;
+    }
+
+    .products h3 {
+      margin: 0;
+      color: #194e79;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .products p {
+      margin: 0.32rem 0 0.82rem;
+      color: #67849d;
+      font-size: 0.8rem;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.58rem;
+    }
+
+    .product-tile {
+      min-height: 112px;
+      border-radius: 13px;
+      border: 1px solid #e4edf7;
+      background: #fff;
+      box-shadow: 0 7px 14px rgba(20, 78, 121, 0.08);
+      padding: 0.46rem 0.4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .product-tile:hover {
+      transform: translateY(-3px);
+      border-color: #cfe0ef;
+      box-shadow: 0 14px 24px rgba(20, 78, 121, 0.12);
+    }
+
+    .product-tile img {
+      width: 100%;
+      max-width: 78px;
+      height: 64px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 9px rgba(20, 78, 121, 0.16));
+    }
+
+    .product-tile span {
+      color: #2a4c66;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .product-pack {
+      width: 100%;
+      height: 64px;
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: 0 0.34rem;
+      text-align: center;
+      color: #fff;
+      font-size: 0.66rem;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .product-pack::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(152deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0));
+    }
+
+    .product-pack.atta {
+      background: linear-gradient(135deg, #f8b45a, #df8a31);
+    }
+
+    .product-pack.oil {
+      background: linear-gradient(135deg, #f4bb42, #d98e1c);
+    }
+
+    .product-pack.sugar {
+      background: linear-gradient(135deg, #8ecbff, #5daaf5);
+    }
+
+    .product-pack.tea {
+      background: linear-gradient(135deg, #52b659, #2f8034);
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      right: 12px;
+      z-index: 50;
+      display: grid;
+      gap: 0.52rem;
+      max-width: min(92vw, 350px);
+    }
+
+    .toast {
+      border-radius: 12px;
+      color: #fff;
+      padding: 0.62rem 0.84rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 11px 19px rgba(11, 29, 46, 0.24);
+      opacity: 0;
+      transform: translateX(14px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .toast.success {
+      background: #2f9d44;
+    }
+
+    .toast.error {
+      background: #d84343;
+    }
+
+    .toast.info {
+      background: var(--primary);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (min-width: 640px) {
+      .canvas {
+        padding: 1.15rem;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 980px) {
+      .signup-page::before {
+        height: 62vh;
+      }
+
+      .signup-page::after {
+        top: calc(62vh - 70px);
+      }
+
+      .canvas {
+        padding: 1.35rem;
+        gap: 1.15rem;
+        grid-template-columns: minmax(0, 1.12fr) minmax(380px, 0.88fr);
+        grid-template-areas:
+          "intro form"
+          "products products";
+      }
+
+      .intro {
+        grid-area: intro;
+        padding-top: 2rem;
+      }
+
+      .form-wrap {
+        grid-area: form;
+        justify-content: flex-end;
+        align-items: start;
+        padding-top: 0.8rem;
+      }
+
+      .products {
+        grid-area: products;
+        padding: 0.98rem;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .canvas {
+        max-width: 430px;
+        padding: 0.74rem;
+      }
+
+      .signup-page::before {
+        height: 53vh;
+      }
+
+      .signup-page::after {
+        top: calc(53vh - 66px);
+      }
+
+      .intro h1 {
+        font-size: 1.96rem;
+      }
+
+      .intro-points span {
+        font-size: 0.64rem;
+      }
+
+      .form-card,
+      .products {
+        border-radius: 18px;
+      }
+
+      .verification-shell {
+        border-radius: 16px;
+        padding: 0.82rem;
+      }
+
+      .otp-grid {
+        gap: 0.36rem;
+      }
+
+      .otp-input {
+        height: 48px;
+        border-radius: 12px;
+        font-size: 1rem;
+      }
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
 </head>
 
 <body data-page="signup">
-
-    <!-- Full screen overlay -->
-    <div class="page-overlay z-0"></div>
-
-    <!-- Main Container - Full screen flex -->
-    <div class="relative z-10 grid grid-cols-1 min-h-screen">
-
-        <!-- LEFT: Full height branding overlay -->
-        <div
-            class="relative flex items-center justify-center px-6 md:px-12 lg:px-20 h-full lg:min-h-screen bg-black/20 backdrop-blur-sm">
-            <div class="text-center md:text-left z-20 relative max-w-lg">
-                <h1
-                    class="text-5xl md:text-6xl lg:text-7xl font-black bg-gradient-to-r from-emerald-400 to-green-600 bg-clip-text text-transparent mb-6 leading-tight">
-                    Abhishek<br><span class="text-4xl md:text-5xl">Dairy Mart</span>
-                </h1>
-                <p class="text-xl md:text-2xl text-white/95 font-medium mb-8 leading-relaxed drop-shadow-lg">
-                    Fresh Dairy & Daily Essentials Delivered
-                </p>
-                <div class="grid grid-cols-2 gap-4">
-                    <div
-                        class="flex items-center space-x-3 p-4 bg-white/20 backdrop-blur-md rounded-2xl shadow-xl border border-white/30">
-                        <div
-                            class="w-12 h-12 bg-white/30 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-                            <svg class="w-7 h-7 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-4V7m0 10h.01" />
-                            </svg>
-                        </div>
-                        <span class="text-white font-semibold text-lg drop-shadow-md">Fast Delivery</span>
-                    </div>
-                    <div
-                        class="flex items-center space-x-3 p-4 bg-white/20 backdrop-blur-md rounded-2xl shadow-xl border border-white/30">
-                        <div
-                            class="w-12 h-12 bg-white/30 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-                            <svg class="w-7 h-7 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        </div>
-                        <span class="text-white font-semibold text-lg drop-shadow-md">100% Fresh</span>
-                    </div>
-                </div>
-            </div>
+  <div class="signup-page">
+    <main class="canvas">
+      <section class="intro" aria-label="Signup introduction">
+        <span class="intro-tag">Trusted Grocery Platform</span>
+        <h1>Create Your Account</h1>
+        <p>Fresh groceries, dairy, and daily essentials are just a few taps away with a secure, fast signup experience.
+        </p>
+        <div class="intro-points" aria-hidden="true">
+          <span>Quick Signup</span>
+          <span>Trusted Delivery</span>
+          <span>Daily Essentials</span>
         </div>
+      </section>
 
-    </div>
+      <section class="form-wrap" aria-label="Signup form">
+        <article class="form-card">
+          <h2>Create Account</h2>
+          <p class="subtitle">Set up your account and verify your email in one smooth flow before you start shopping.
+          </p>
 
-    <!-- Toast Container -->
-    <div id="toast-container" class="fixed top-6 right-6 z-[9999] flex flex-col space-y-3 pointer-events-none max-w-sm">
-    </div>
+          <div id="formMessage" class="form-message" role="status" aria-live="polite"></div>
 
-    <!-- Scripts -->
-    <script type="module" src="/js/authPages.js"></script>
-    <!-- Inline UI script unchanged - preserved fully -->
+          <form id="signupForm" novalidate>
+            <label class="field" for="signupName">
+              <span class="sr-only">Full Name</span>
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21a8 8 0 0 0-16 0"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input id="signupName" type="text" placeholder="Full Name" autocomplete="name" required />
+              <span class="validation-icon" aria-hidden="true"></span>
+            </label>
 
-    <script>
-        // UI Elements (unchanged from original)
-        const els = {
-            form: document.getElementById('signupForm'),
-            name: document.getElementById('signupName'),
-            email: document.getElementById('signupEmail'),
-            phone: document.getElementById('signupPhone'),
-            password: document.getElementById('signupPassword'),
-            confirmPassword: document.getElementById('signupConfirmPassword'),
-            terms: document.getElementById('termsCheckbox'),
-            registerBtn: document.getElementById('registerBtn'),
-            togglePassword: document.getElementById('togglePassword'),
-            toggleConfirmPassword: document.getElementById('toggleConfirmPassword'),
-            strengthContainer: document.getElementById('passwordStrength'),
-            strengthFill: document.getElementById('strengthFill'),
-            strengthText: document.getElementById('strengthText'),
-            strengthDots: document.querySelectorAll('.strength-dot'),
-            formMessage: document.getElementById('formMessage'),
-            toastContainer: document.getElementById('toast-container')
-        };
+            <label class="field" for="signupEmail">
+              <span class="sr-only">Email Address</span>
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+                <path d="M4 7l8 6 8-6"></path>
+              </svg>
+              <input id="signupEmail" type="email" placeholder="Email Address" autocomplete="email" required />
+              <span class="validation-icon" aria-hidden="true"></span>
+            </label>
 
-        // All original JS functions preserved exactly (validation, password strength, toggles, toast, etc.)
-        // [Full original inline script code here - omitted for brevity but included identically in file]
+            <label class="field" for="signupPhone">
+              <span class="sr-only">Mobile Number</span>
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="7" y="2.5" width="10" height="19" rx="2.5"></rect>
+                <path d="M10.5 18.5h3"></path>
+              </svg>
+              <input id="signupPhone" type="tel" inputmode="numeric" placeholder="Mobile Number" autocomplete="tel"
+                required />
+              <span class="validation-icon" aria-hidden="true"></span>
+            </label>
 
-        function updateValidation(field, isValid) {
-            const icon = field.parentElement.querySelector('.validation-icon');
-            if (isValid) {
-                icon.innerHTML = '✓';
-                icon.className = 'validation-icon absolute right-4 top-4 text-emerald-500 text-lg font-bold block animate-bounce';
-            } else {
-                icon.innerHTML = '✕';
-                icon.className = 'validation-icon absolute right-4 top-4 text-red-500 text-lg font-bold block animate-pulse';
-            }
-        }
+            <label class="field has-toggle" for="signupPassword">
+              <span class="sr-only">Password</span>
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="10" width="16" height="10" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+              </svg>
+              <input id="signupPassword" type="password" placeholder="Password" autocomplete="new-password" required />
+              <button type="button" id="togglePassword" class="toggle-password" aria-label="Show password">
+                <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="eye-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C5.5 20 2 12 2 12a20.29 20.29 0 0 1 5.06-6.94"></path>
+                  <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 8 10 8a20.88 20.88 0 0 1-2.16 3.19"></path>
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+              <span class="validation-icon" aria-hidden="true"></span>
+            </label>
 
-        function updatePasswordStrength(password) {
-            const hasLength = password.length >= 8;
-            const hasUpper = /[A-Z]/.test(password);
-            const hasLower = /[a-z]/.test(password);
-            const hasNumber = /\d/.test(password);
-            const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+            <div class="helper-row">
+              <span class="helper-note">Use 8+ characters with at least one letter and one number</span>
+              <span class="helper-pill">2-Step Secure Signup</span>
+            </div>
 
-            const score = [hasLength, hasUpper, hasLower, hasNumber, hasSpecial].filter(Boolean).length;
-            const percentages = [25, 50, 75, 100];
-            const strength = ['weak', 'medium', 'good', 'strong'];
-            const colors = ['bg-red-500', 'bg-yellow-500', 'bg-orange-500', 'bg-emerald-500'];
+            <button type="submit" id="signupBtn" class="signup-btn">
+              <span id="btnSpinner" class="spinner" aria-hidden="true"></span>
+              <span id="btnText">Create Account</span>
+            </button>
 
-            els.strengthContainer.classList.remove('hidden');
-            els.strengthFill.style.width = `${percentages[Math.min(score, 3)]}%`;
-            els.strengthFill.className = `h-full rounded-full transition-all duration-500 ${colors[Math.min(score, 3)]}`;
-            els.strengthText.textContent = `${strength[Math.min(score, 3)]} ${score}/5`;
-
-            els.strengthDots.forEach((dot, i) => {
-                dot.className = `strength-dot ${i < score ? colors[Math.min(score, 3)] : 'bg-gray-400'} w-2 h-2 rounded-full transition-all duration-300`;
-            });
-
-            return score === 5;
-        }
-
-        function isValidPhone(phone) {
-            return /^[6-9]\d{9}$/.test(phone);
-        }
-
-        function isValidEmail(email) {
-            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        }
-
-        // Event listeners (unchanged)
-        if (els.password) els.password.addEventListener('input', (e) => {
-            updatePasswordStrength(e.target.value);
-            updateValidation(e.target.parentElement, updatePasswordStrength(e.target.value));
-        });
-
-        if (els.confirmPassword) els.confirmPassword.addEventListener('input', (e) => {
-            const isMatch = e.target.value === els.password.value;
-            updateValidation(e.target.parentElement, isMatch);
-        });
-
-        ['name', 'email', 'phone'].forEach(id => {
-            const field = els[id];
-            if (field) {
-                field.addEventListener('blur', (e) => {
-                    let valid = e.target.value.trim().length > 0;
-                    if (id === 'email') valid = isValidEmail(e.target.value);
-                    if (id === 'phone') valid = isValidPhone(e.target.value);
-                    updateValidation(field.parentElement, valid);
-                });
-            }
-        });
-
-        if (els.togglePassword) els.togglePassword.addEventListener('click', () => {
-            const type = els.password.getAttribute('type') === 'password' ? 'text' : 'password';
-            els.password.setAttribute('type', type);
-            els.togglePassword.querySelector('.eye-icon').style.opacity = type === 'password' ? '1' : '0.5';
-        });
-
-        if (els.toggleConfirmPassword) els.toggleConfirmPassword.addEventListener('click', () => {
-            const type = els.confirmPassword.getAttribute('type') === 'password' ? 'text' : 'password';
-            els.confirmPassword.setAttribute('type', type);
-            els.toggleConfirmPassword.querySelector('.eye-icon').style.opacity = type === 'password' ? '1' : '0.5';
-        });
-
-        if (els.terms) {
-            els.terms.addEventListener('change', toggleSubmitBtn);
-        }
-
-        function toggleSubmitBtn() {
-            const formValid = els.terms?.checked &&
-                els.name?.value.trim() &&
-                isValidEmail(els.email?.value) &&
-                els.phone?.value ? isValidPhone(els.phone.value) : true &&
-                els.password?.value &&
-                updatePasswordStrength(els.password.value) &&
-            els.confirmPassword?.value === els.password?.value;
-            els.registerBtn.disabled = !formValid;
-        }
-
-        if (els.form) {
-            els.form.addEventListener('submit', (e) => {
-                if (!els.terms?.checked) {
-                    e.preventDefault();
-                    showToast('Please agree to Terms & Privacy Policy', 'error');
-                    return false;
-                }
-            });
-        }
-
-        function showToast(message, type = 'info') {
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-emerald-500 text-white border-emerald-400',
-                error: 'bg-red-500 text-white border-red-400',
-                info: 'bg-blue-500 text-white border-blue-400'
-            };
-            toast.className = `backdrop-blur-xl rounded-2xl p-4 shadow-2xl border transform translate-x-full transition-all duration-300 pointer-events-auto ${colors[type] || colors.info}`;
-            toast.innerHTML = `
-                <div class="flex items-center">
-                    <svg class="w-6 h-6 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" style="color: ${type === 'success' ? '#10b981' : '#ffffff'}">${type === 'success' ? '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" />' : '<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" />'}</svg>
-                    <span>${message}</span>
+            <section id="verificationPanel" class="verification-panel" aria-labelledby="verificationTitle"
+              aria-hidden="true">
+              <div class="verification-shell">
+                <div class="verification-head">
+                  <span class="verification-step">Step 2 of 2</span>
+                  <span id="emailVerifiedBadge" class="verification-badge hidden">Email Verified &#10003;</span>
                 </div>
-            `;
-            els.toastContainer.appendChild(toast);
+                <h3 id="verificationTitle" class="verification-title">Verify your email to finish signup</h3>
+                <p class="verification-copy">We’ll send a secure one-time password to confirm your account before it is
+                  created.</p>
 
-            setTimeout(() => toast.classList.remove('translate-x-full'), 100);
-            setTimeout(() => {
-                toast.classList.add('translate-x-full');
-                setTimeout(() => toast.remove(), 300);
-            }, 4000);
+                <label class="field" for="verifyEmail">
+                  <span class="sr-only">Verify Email</span>
+                  <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+                    <path d="M4 7l8 6 8-6"></path>
+                  </svg>
+                  <input id="verifyEmail" type="email" placeholder="Verify Email" autocomplete="email" readonly />
+                </label>
+
+                <div class="verification-actions">
+                  <button type="button" id="sendOtpBtn" class="mini-btn">Send OTP</button>
+                  <span id="verificationHint" class="verification-note">Your sign-up email is auto-filled here for a
+                    seamless verification step.</span>
+                </div>
+
+                <div id="otpWrap" class="otp-wrap">
+                  <p class="otp-title">Enter the 6-digit OTP</p>
+                  <div class="otp-grid" role="group" aria-label="One-time password input">
+                    <input class="otp-input" type="text" inputmode="numeric" maxlength="1" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-otp-index="0" />
+                    <input class="otp-input" type="text" inputmode="numeric" maxlength="1" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-otp-index="1" />
+                    <input class="otp-input" type="text" inputmode="numeric" maxlength="1" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-otp-index="2" />
+                    <input class="otp-input" type="text" inputmode="numeric" maxlength="1" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-otp-index="3" />
+                    <input class="otp-input" type="text" inputmode="numeric" maxlength="1" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-otp-index="4" />
+                    <input class="otp-input" type="text" inputmode="numeric" maxlength="1" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-otp-index="5" />
+                  </div>
+
+                  <div class="otp-controls">
+                    <button type="button" id="verifyOtpBtn" class="mini-btn">Verify Email</button>
+                    <button type="button" id="resendOtpBtn" class="resend-btn" disabled>Resend OTP (30s)</button>
+                  </div>
+
+                  <p id="otpFeedback" class="otp-feedback" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+            </section>
+          </form>
+
+          <p class="login-link-wrap">Already have an account? <a href="login.html">Sign In</a></p>
+        </article>
+      </section>
+
+      <section class="products" aria-label="Branded grocery products">
+        <h3>Daily Essentials Showcase</h3>
+        <p>Milk, atta, oil, sugar, tea, and fresh dairy items arranged for quick ordering.</p>
+        <div class="product-grid">
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Taaza%20Homogenised%20Toned%20Milk.jpeg" alt="Amul Taaza Milk" />
+            <span>Amul Taaza Milk</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack atta">Aashirvaad Atta</div>
+            <span>Wheat Flour</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack oil">Fortune Sunlite Oil</div>
+            <span>Refined Oil</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack sugar">Madhur Sugar</div>
+            <span>Fine Sugar</span>
+          </article>
+          <article class="product-tile">
+            <div class="product-pack tea">Tata Tea Gold</div>
+            <span>Premium Tea</span>
+          </article>
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Butter.png" alt="Amul Butter" />
+            <span>Amul Butter</span>
+          </article>
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Cheese%20pouch.png" alt="Amul Cheese Pouch" />
+            <span>Amul Cheese</span>
+          </article>
+          <article class="product-tile">
+            <img src="assets/images/Amul%20Curd%20Creamy%20%26%20Tasty%20Pouch.png" alt="Amul Curd" />
+            <span>Amul Curd</span>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="assets/js/runtimeConfig.js"></script>
+  <script>
+    const els = {
+      signupForm: document.getElementById('signupForm'),
+      name: document.getElementById('signupName'),
+      email: document.getElementById('signupEmail'),
+      phone: document.getElementById('signupPhone'),
+      password: document.getElementById('signupPassword'),
+      togglePassword: document.getElementById('togglePassword'),
+      eyeOpenPw: document.querySelector('#togglePassword .eye-open'),
+      eyeOffPw: document.querySelector('#togglePassword .eye-off'),
+      signupBtn: document.getElementById('signupBtn'),
+      btnText: document.getElementById('btnText'),
+      formMessage: document.getElementById('formMessage'),
+      toastContainer: document.getElementById('toast-container'),
+      verificationPanel: document.getElementById('verificationPanel'),
+      verifyEmail: document.getElementById('verifyEmail'),
+      sendOtpBtn: document.getElementById('sendOtpBtn'),
+      verificationHint: document.getElementById('verificationHint'),
+      otpWrap: document.getElementById('otpWrap'),
+      verifyOtpBtn: document.getElementById('verifyOtpBtn'),
+      resendOtpBtn: document.getElementById('resendOtpBtn'),
+      otpFeedback: document.getElementById('otpFeedback'),
+      emailVerifiedBadge: document.getElementById('emailVerifiedBadge'),
+      otpInputs: Array.from(document.querySelectorAll('.otp-input'))
+    };
+
+    const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const PHONE = /^[6-9]\d{9}$/;
+    const PASSWORD = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
+    const OTP = /^\d{6}$/;
+    const OTP_LENGTH = 6;
+    const OTP_ALLOWED_INPUT_TYPES = new Set(['insertText', 'deleteContentBackward', 'deleteContentForward']);
+
+    const API_BASES = (() => {
+      const explicit = String(window.API_BASE_URL || '').trim();
+      const bases = [];
+      const push = (value) => {
+        const normalized = String(value || '').trim().replace(/\/+$/, '');
+        if (normalized && !bases.includes(normalized)) bases.push(normalized);
+      };
+
+      if (explicit) {
+        push(explicit);
+        return bases;
+      }
+
+      const { hostname, port, protocol } = window.location;
+      if (protocol === 'file:') {
+        push('http://localhost:5000/api');
+        push('http://127.0.0.1:5000/api');
+        return bases;
+      }
+
+      push('/api');
+      if (port && port !== '5000' && protocol !== 'https:') {
+        push(`http://${hostname}:5000/api`);
+        push('http://localhost:5000/api');
+        push('http://127.0.0.1:5000/api');
+      }
+      return bases;
+    })();
+
+    const API_TIMEOUT_MS = 8000;
+    let isSubmitting = false;
+
+    const state = {
+      verificationVisible: false,
+      otpSent: false,
+      otpVerified: false,
+      accountCreated: false,
+      isSendingOtp: false,
+      isVerifyingOtp: false,
+      resendCountdown: 0,
+      resendTimer: null,
+      activeVerificationEmail: ''
+    };
+
+    function getQueryParam(name) {
+      return new URLSearchParams(window.location.search).get(name);
+    }
+
+    function getSafeReturnTo() {
+      const raw = getQueryParam('returnTo');
+      if (!raw) return null;
+
+      try {
+        const decoded = decodeURIComponent(raw);
+        return decoded.startsWith('/') ? decoded : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function getSignupReason() {
+      return String(getQueryParam('reason') || '').trim().toLowerCase();
+    }
+
+    function updateLoginLink() {
+      const loginLink = document.querySelector('.login-link-wrap a');
+      if (!loginLink) return;
+
+      const params = new URLSearchParams();
+      const returnTo = getSafeReturnTo();
+      const reason = getSignupReason();
+
+      if (returnTo) {
+        params.set('returnTo', returnTo);
+      }
+
+      if (reason) {
+        params.set('reason', reason);
+      }
+
+      loginLink.href = `login.html${params.toString() ? `?${params.toString()}` : ''}`;
+    }
+
+    function buildLoginRedirectAfterSignup() {
+      const params = new URLSearchParams({ signup: 'success' });
+      const returnTo = getSafeReturnTo();
+      const reason = getSignupReason();
+
+      if (returnTo) {
+        params.set('returnTo', returnTo);
+      }
+
+      if (reason) {
+        params.set('reason', reason);
+      }
+
+      return `login.html?${params.toString()}`;
+    }
+
+    function updateValidation(field, isValid) {
+      const icon = field?.parentElement?.querySelector('.validation-icon');
+      if (!icon) return;
+      icon.textContent = isValid ? '✓' : '';
+      icon.classList.toggle('visible', !!isValid);
+    }
+
+    function normalizePhone(value) {
+      return String(value || '').replace(/\D/g, '').slice(0, 10);
+    }
+
+    function normalizeEmail(value) {
+      return String(value || '').trim().toLowerCase();
+    }
+
+    function isPasswordValid(value) {
+      return PASSWORD.test(String(value || ''));
+    }
+
+    function getFormPayload() {
+      return {
+        name: String(els.name?.value || '').trim(),
+        email: normalizeEmail(els.email?.value),
+        phone: normalizePhone(els.phone?.value),
+        password: String(els.password?.value || '')
+      };
+    }
+
+    function getValidationMessage(payload = getFormPayload()) {
+      if (payload.name.length < 2) return 'Please enter a valid full name';
+      if (!EMAIL.test(payload.email)) return 'Please enter a valid email address';
+      if (!PHONE.test(payload.phone)) return 'Please enter a valid 10-digit mobile number';
+      if (!isPasswordValid(payload.password)) return 'Use 8+ characters with at least one letter and one number.';
+      return '';
+    }
+
+    function showToast(message, type = 'info') {
+      if (!els.toastContainer) return;
+      const toast = document.createElement('div');
+      const kind = ['success', 'error', 'info'].includes(type) ? type : 'info';
+      toast.className = `toast ${kind}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => toast.classList.add('show'));
+
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+
+    function showFormMessage(message, type = 'info') {
+      if (!els.formMessage) return;
+      const allowed = ['success', 'error', 'info'];
+      els.formMessage.classList.remove('info', 'success', 'error');
+      els.formMessage.classList.add('show', allowed.includes(type) ? type : 'info');
+      els.formMessage.textContent = message;
+    }
+
+    function hideFormMessage() {
+      if (!els.formMessage) return;
+      els.formMessage.classList.remove('show', 'info', 'success', 'error');
+      els.formMessage.textContent = '';
+    }
+
+    function setBaseFormDisabled(disabled) {
+      [els.name, els.email, els.phone, els.password].forEach((field) => {
+        if (field) field.disabled = !!disabled;
+      });
+
+      if (els.togglePassword) {
+        els.togglePassword.disabled = !!disabled;
+      }
+    }
+
+    function updatePrimaryButton() {
+      if (!els.signupBtn || !els.btnText) return;
+      const locked = state.accountCreated || isSubmitting;
+      setBaseFormDisabled(locked);
+      els.signupBtn.disabled = locked || state.isSendingOtp || state.isVerifyingOtp;
+      els.signupBtn.classList.toggle('loading', !!isSubmitting && !state.accountCreated);
+      els.btnText.textContent = state.accountCreated ? 'Account Created' : (isSubmitting ? 'Creating Account...' : 'Create Account');
+    }
+
+    function setSubmitting(submitting) {
+      isSubmitting = !!submitting;
+      updatePrimaryButton();
+      updateVerificationUi();
+    }
+
+    function isNetworkError(error) {
+      const message = String(error?.message || '').toLowerCase();
+      return message.includes('failed to fetch') || message.includes('networkerror') || message.includes('load failed') || message.includes('aborted') || message.includes('timeout');
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal, credentials: 'same-origin' });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function parseApiMessage(result, fallback) {
+      if (result?.message) return String(result.message);
+      if (Array.isArray(result?.errors) && result.errors.length > 0) {
+        const first = result.errors[0];
+        return String(first?.msg || first?.message || fallback);
+      }
+      return fallback;
+    }
+
+    async function submitSignup(payload) {
+      let lastError = null;
+
+      for (const apiBase of API_BASES) {
+        try {
+          const response = await fetchWithTimeout(`${apiBase}/users/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const result = await response.json().catch(() => ({}));
+
+          if (response.ok && result?.success) return result;
+
+          if (response.status === 404 || response.status === 405) {
+            lastError = new Error(`Backend route not reachable (${response.status})`);
+            continue;
+          }
+
+          throw new Error(parseApiMessage(result, `Signup failed (${response.status})`));
+        } catch (error) {
+          if (isNetworkError(error)) {
+            lastError = error;
+            continue;
+          }
+          throw error;
+        }
+      }
+
+      throw lastError || new Error('Unable to reach backend registration endpoint');
+    }
+
+    async function postToApi(path, payload) {
+      let lastError = null;
+
+      for (const apiBase of API_BASES) {
+        try {
+          const response = await fetchWithTimeout(`${apiBase}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const result = await response.json().catch(() => ({}));
+
+          if (response.ok && result?.success) return result;
+
+          if (response.status === 404 || response.status === 405) {
+            lastError = new Error(`Backend route not reachable (${response.status})`);
+            continue;
+          }
+
+          throw new Error(parseApiMessage(result, `Request failed (${response.status})`));
+        } catch (error) {
+          if (isNetworkError(error)) {
+            lastError = error;
+            continue;
+          }
+          throw error;
+        }
+      }
+
+      throw lastError || new Error('Unable to reach backend verification endpoint');
+    }
+
+    function setOtpFeedback(message = '', type = '') {
+      if (!els.otpFeedback) return;
+      els.otpFeedback.className = 'otp-feedback';
+      els.otpFeedback.textContent = message;
+      if (!message) return;
+      els.otpFeedback.classList.add('show');
+      if (['info', 'success', 'error'].includes(type)) {
+        els.otpFeedback.classList.add(type);
+      }
+    }
+
+    function clearResendTimer() {
+      if (state.resendTimer) {
+        clearInterval(state.resendTimer);
+      }
+      state.resendTimer = null;
+      state.resendCountdown = 0;
+      updateResendButton();
+    }
+
+    function updateResendButton() {
+      if (!els.resendOtpBtn) return;
+      const countdown = state.resendCountdown;
+      els.resendOtpBtn.disabled = state.accountCreated || !state.otpSent || state.otpVerified || state.isSendingOtp || state.isVerifyingOtp || isSubmitting || countdown > 0;
+      els.resendOtpBtn.textContent = countdown > 0 ? `Resend OTP (${countdown}s)` : 'Resend OTP';
+    }
+
+    function startResendCountdown(seconds = 30) {
+      clearResendTimer();
+      state.resendCountdown = seconds;
+      updateResendButton();
+
+      state.resendTimer = window.setInterval(() => {
+        state.resendCountdown -= 1;
+        if (state.resendCountdown <= 0) {
+          clearResendTimer();
+          return;
+        }
+        updateResendButton();
+      }, 1000);
+    }
+
+    function clearOtpInputs() {
+      els.otpInputs.forEach((input) => {
+        input.value = '';
+      });
+    }
+
+    function getOtpValue() {
+      return els.otpInputs.map((input) => input.value).join('');
+    }
+
+    function setOtpInputsDisabled(disabled) {
+      els.otpInputs.forEach((input) => {
+        input.disabled = !!disabled;
+      });
+    }
+
+    function resetVerificationProgress(keepPanelOpen = false) {
+      state.otpSent = false;
+      state.otpVerified = false;
+      state.isSendingOtp = false;
+      state.isVerifyingOtp = false;
+      state.activeVerificationEmail = '';
+      clearResendTimer();
+      clearOtpInputs();
+      setOtpFeedback('');
+      if (!keepPanelOpen) {
+        state.verificationVisible = false;
+      }
+      updateVerificationUi();
+    }
+
+    function syncVerificationEmail() {
+      const nextEmail = normalizeEmail(els.email?.value);
+      const previousVerifiedEmail = state.activeVerificationEmail;
+
+      if (els.verifyEmail) {
+        els.verifyEmail.value = nextEmail;
+      }
+
+      if (previousVerifiedEmail && nextEmail !== previousVerifiedEmail) {
+        resetVerificationProgress(true);
+        showFormMessage('Email updated. Please verify the new address again to continue.', 'info');
+        showToast('Email changed. Please verify again.', 'info');
+      }
+    }
+
+    function updateVerificationUi() {
+      els.verificationPanel?.classList.toggle('is-open', state.verificationVisible);
+      els.verificationPanel?.setAttribute('aria-hidden', String(!state.verificationVisible));
+      els.otpWrap?.classList.toggle('show', state.verificationVisible && state.otpSent);
+
+      if (els.verifyEmail) {
+        els.verifyEmail.disabled = state.accountCreated || !state.verificationVisible;
+      }
+
+      if (els.sendOtpBtn) {
+        els.sendOtpBtn.disabled = state.accountCreated || !state.verificationVisible || state.isSendingOtp || state.isVerifyingOtp || isSubmitting || state.otpVerified;
+        if (state.otpVerified) {
+          els.sendOtpBtn.textContent = 'Email Verified';
+        } else if (state.isSendingOtp) {
+          els.sendOtpBtn.textContent = 'Sending OTP...';
+        } else if (state.otpSent) {
+          els.sendOtpBtn.textContent = 'OTP Sent';
+        } else {
+          els.sendOtpBtn.textContent = 'Send OTP';
+        }
+      }
+
+      if (els.verifyOtpBtn) {
+        els.verifyOtpBtn.disabled = state.accountCreated || !state.otpSent || state.isVerifyingOtp || isSubmitting || state.otpVerified;
+        els.verifyOtpBtn.textContent = state.isVerifyingOtp ? 'Verifying...' : 'Verify Email';
+      }
+
+      if (els.verificationHint) {
+        if (state.accountCreated) {
+          els.verificationHint.textContent = 'Your account is ready. Use the Sign In link below whenever you want to continue.';
+        } else if (state.otpVerified) {
+          els.verificationHint.textContent = 'Your email is verified. We are finishing your account creation securely.';
+        } else if (state.otpSent) {
+          els.verificationHint.textContent = 'Enter the OTP from your inbox. You can resend it once the timer ends.';
+        } else {
+          els.verificationHint.textContent = 'Your sign-up email is auto-filled here for a seamless verification step.';
+        }
+      }
+
+      els.emailVerifiedBadge?.classList.toggle('hidden', !state.otpVerified);
+      setOtpInputsDisabled(state.accountCreated || !state.otpSent || state.isVerifyingOtp || isSubmitting || state.otpVerified);
+      updateResendButton();
+      updatePrimaryButton();
+    }
+
+    function revealVerificationPanel() {
+      state.verificationVisible = true;
+      updateVerificationUi();
+
+      window.requestAnimationFrame(() => {
+        els.verificationPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+
+    function refreshAllValidation() {
+      const payload = getFormPayload();
+      updateValidation(els.name, payload.name.length >= 2);
+      updateValidation(els.email, EMAIL.test(payload.email));
+      updateValidation(els.phone, PHONE.test(payload.phone));
+      updateValidation(els.password, isPasswordValid(payload.password));
+      syncVerificationEmail();
+      updatePrimaryButton();
+    }
+
+    if (els.name) {
+      els.name.addEventListener('input', refreshAllValidation);
+      els.name.addEventListener('blur', refreshAllValidation);
+    }
+
+    if (els.email) {
+      els.email.addEventListener('input', refreshAllValidation);
+      els.email.addEventListener('blur', refreshAllValidation);
+    }
+
+    if (els.phone) {
+      els.phone.addEventListener('input', () => {
+        const digits = normalizePhone(els.phone.value);
+        if (els.phone.value !== digits) els.phone.value = digits;
+        refreshAllValidation();
+      });
+      els.phone.addEventListener('blur', refreshAllValidation);
+    }
+
+    if (els.password) {
+      els.password.addEventListener('input', refreshAllValidation);
+      els.password.addEventListener('blur', refreshAllValidation);
+    }
+
+    if (els.togglePassword && els.password) {
+      els.togglePassword.addEventListener('click', () => {
+        const revealing = els.password.type === 'password';
+        els.password.type = revealing ? 'text' : 'password';
+        els.eyeOpenPw?.classList.toggle('hidden', revealing);
+        els.eyeOffPw?.classList.toggle('hidden', !revealing);
+        els.togglePassword.setAttribute('aria-label', revealing ? 'Hide password' : 'Show password');
+      });
+    }
+
+    async function finalizeSignup() {
+      if (isSubmitting) return;
+
+      const payload = getFormPayload();
+      const validationMessage = getValidationMessage(payload);
+
+      if (validationMessage) {
+        showToast(validationMessage, 'error');
+        showFormMessage(validationMessage, 'error');
+        return;
+      }
+
+      if (!state.otpVerified) {
+        revealVerificationPanel();
+        showToast('Verify your email below to continue', 'info');
+        showFormMessage('Step 2: Verify your email below to finish creating your account.', 'info');
+        return;
+      }
+
+      if (payload.email !== state.activeVerificationEmail) {
+        resetVerificationProgress(true);
+        showToast('Please verify the updated email address again', 'error');
+        showFormMessage('Please verify the updated email address again before continuing.', 'error');
+        return;
+      }
+
+      setSubmitting(true);
+      setOtpFeedback('Email Verified ✔', 'success');
+      showFormMessage('Email verified. Creating your account...', 'success');
+
+      try {
+        await submitSignup({
+          name: payload.name,
+          email: payload.email,
+          phone: payload.phone,
+          password: payload.password,
+          confirmPassword: payload.password,
+          email_verified: true
+        });
+
+        state.accountCreated = true;
+        updateVerificationUi();
+        const successMessage = 'Account created successfully! Redirecting to login...';
+        showToast(successMessage, 'success');
+        showFormMessage(successMessage, 'success');
+        setTimeout(() => {
+          window.location.href = buildLoginRedirectAfterSignup();
+        }, 1500);
+      } catch (error) {
+        const message = isNetworkError(error) || String(error?.message || '').toLowerCase().includes('unable to reach backend')
+          ? 'Cannot connect to server. Start backend on http://localhost:5000'
+          : String(error?.message || 'Signup failed');
+
+        showToast(message, 'error');
+        showFormMessage(message, 'error');
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
+    async function handleSendOtp() {
+      const payload = getFormPayload();
+      const validationMessage = getValidationMessage(payload);
+
+      refreshAllValidation();
+
+      if (validationMessage) {
+        showToast(validationMessage, 'error');
+        showFormMessage(validationMessage, 'error');
+        return;
+      }
+
+      revealVerificationPanel();
+      state.isSendingOtp = true;
+      hideFormMessage();
+      setOtpFeedback('');
+      updateVerificationUi();
+
+      try {
+        const result = await postToApi('/users/request-email-otp', { email: payload.email });
+        state.otpSent = true;
+        state.otpVerified = false;
+        state.activeVerificationEmail = payload.email;
+        clearOtpInputs();
+        startResendCountdown(30);
+        setOtpFeedback(result?.message || 'OTP sent to your email address.', 'info');
+        showToast('OTP sent successfully. Check your inbox.', 'success');
+        showFormMessage('OTP sent. Enter the 6-digit code below to verify your email.', 'info');
+      } catch (error) {
+        const message = isNetworkError(error) || String(error?.message || '').toLowerCase().includes('unable to reach backend')
+          ? 'Cannot connect to server. Start backend on http://localhost:5000'
+          : String(error?.message || 'Unable to send OTP');
+
+        setOtpFeedback(message, 'error');
+        showToast(message, 'error');
+        showFormMessage(message, 'error');
+      } finally {
+        state.isSendingOtp = false;
+        updateVerificationUi();
+        if (state.otpSent) {
+          els.otpInputs[0]?.focus();
+        }
+      }
+    }
+
+    async function handleResendOtp() {
+      if (state.resendCountdown > 0 || !state.verificationVisible || isSubmitting) return;
+
+      state.isSendingOtp = true;
+      setOtpFeedback('');
+      updateVerificationUi();
+
+      try {
+        const email = normalizeEmail(els.verifyEmail?.value);
+        const result = await postToApi('/users/request-email-otp', { email });
+        state.otpSent = true;
+        state.otpVerified = false;
+        state.activeVerificationEmail = email;
+        clearOtpInputs();
+        startResendCountdown(30);
+        setOtpFeedback(result?.message || 'A fresh OTP has been sent.', 'info');
+        showToast('A new OTP has been sent.', 'success');
+      } catch (error) {
+        const message = isNetworkError(error) || String(error?.message || '').toLowerCase().includes('unable to reach backend')
+          ? 'Cannot connect to server. Start backend on http://localhost:5000'
+          : String(error?.message || 'Unable to resend OTP');
+
+        setOtpFeedback(message, 'error');
+        showToast(message, 'error');
+      } finally {
+        state.isSendingOtp = false;
+        updateVerificationUi();
+        if (state.otpSent) {
+          els.otpInputs[0]?.focus();
+        }
+      }
+    }
+
+    async function handleVerifyOtp() {
+      if (!state.otpSent || isSubmitting) return;
+
+      const email = normalizeEmail(els.verifyEmail?.value);
+      const otp = getOtpValue();
+
+      if (!OTP.test(otp) || otp.length !== OTP_LENGTH) {
+        setOtpFeedback('Invalid OTP', 'error');
+        showToast('Please enter the 6-digit OTP', 'error');
+        return;
+      }
+
+      state.isVerifyingOtp = true;
+      hideFormMessage();
+      setOtpFeedback('');
+      updateVerificationUi();
+
+      try {
+        const result = await postToApi('/users/verify-email-otp', { email, otp });
+        state.otpVerified = true;
+        state.activeVerificationEmail = email;
+        clearResendTimer();
+        setOtpFeedback('Email Verified ✔', 'success');
+        showToast(result?.message || 'Email verified successfully', 'success');
+        showFormMessage('Email verified. Creating your account...', 'success');
+      } catch (error) {
+        const rawMessage = String(error?.message || 'Invalid OTP');
+        const friendlyMessage = rawMessage.toLowerCase().includes('otp') ? 'Invalid OTP' : rawMessage;
+        setOtpFeedback(friendlyMessage, 'error');
+        showToast(rawMessage, 'error');
+        showFormMessage(rawMessage, 'error');
+        return;
+      } finally {
+        state.isVerifyingOtp = false;
+        updateVerificationUi();
+      }
+
+      await finalizeSignup();
+    }
+
+    async function handleSignupSubmit(event) {
+      event.preventDefault();
+
+      const payload = getFormPayload();
+      const validationMessage = getValidationMessage(payload);
+
+      refreshAllValidation();
+
+      if (validationMessage) {
+        showToast(validationMessage, 'error');
+        showFormMessage(validationMessage, 'error');
+        return;
+      }
+
+      revealVerificationPanel();
+
+      if (!state.otpVerified) {
+        const stepMessage = state.otpSent
+          ? 'Verify the OTP below to complete your account creation.'
+          : 'Step 2: Send an OTP and verify your email below to continue.';
+
+        showFormMessage(stepMessage, 'info');
+
+        window.requestAnimationFrame(() => {
+          if (state.otpSent) {
+            els.otpInputs[0]?.focus();
+          } else {
+            els.sendOtpBtn?.focus();
+          }
+        });
+        return;
+      }
+
+      await finalizeSignup();
+    }
+
+    if (els.signupForm) {
+      els.signupForm.addEventListener('submit', handleSignupSubmit);
+    }
+
+    els.sendOtpBtn?.addEventListener('click', handleSendOtp);
+    els.verifyOtpBtn?.addEventListener('click', handleVerifyOtp);
+    els.resendOtpBtn?.addEventListener('click', handleResendOtp);
+
+    els.otpInputs.forEach((input, index) => {
+      input.addEventListener('beforeinput', (event) => {
+        const inputType = String(event.inputType || '');
+        if (!inputType) return;
+
+        if (!OTP_ALLOWED_INPUT_TYPES.has(inputType)) {
+          event.preventDefault();
+          setOtpFeedback('Please type OTP manually', 'info');
+          return;
         }
 
-        toggleSubmitBtn();
+        if (inputType === 'insertText') {
+          const typedValue = String(event.data || '');
+          if (typedValue && !/^\d$/.test(typedValue)) {
+            event.preventDefault();
+          }
+        }
+      });
 
-        const style = document.createElement('style');
-        style.textContent = `
-            .form-input:invalid { border-color: #ef4444; }
-            .form-label { z-index: 1; }
-            .otp-section { animation: slideDown 0.3s ease-out; }
-            @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
-        `;
-        document.head.appendChild(style);
-    </script>
+      input.addEventListener('input', (event) => {
+        const nextValue = String(event.target.value || '').replace(/\D/g, '').slice(0, 1);
+        event.target.value = nextValue;
+        setOtpFeedback('');
 
+        if (nextValue && els.otpInputs[index + 1]) {
+          els.otpInputs[index + 1].focus();
+        }
+      });
+
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Backspace' && !input.value && els.otpInputs[index - 1]) {
+          els.otpInputs[index - 1].focus();
+        }
+
+        if (event.key === 'ArrowLeft' && els.otpInputs[index - 1]) {
+          event.preventDefault();
+          els.otpInputs[index - 1].focus();
+        }
+
+        if (event.key === 'ArrowRight' && els.otpInputs[index + 1]) {
+          event.preventDefault();
+          els.otpInputs[index + 1].focus();
+        }
+
+        if (event.key === 'Enter' && getOtpValue().length === OTP_LENGTH) {
+          event.preventDefault();
+          handleVerifyOtp();
+        }
+      });
+
+      input.addEventListener('paste', (event) => {
+        event.preventDefault();
+        setOtpFeedback('Please type OTP manually', 'info');
+      });
+
+      input.addEventListener('drop', (event) => {
+        event.preventDefault();
+        setOtpFeedback('Please type OTP manually', 'info');
+      });
+    });
+
+    window.addEventListener('beforeunload', clearResendTimer);
+
+    updateLoginLink();
+    updateVerificationUi();
+    refreshAllValidation();
+  </script>
 </body>
 
 </html>

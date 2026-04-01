@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Buy dairy products online in your area" <meta name="keywords"
+    <meta name="description" content="Buy dairy products online in your area">
+    <meta name="keywords"
         content="dairy, grocery, snacks, beverages, home delivery, Waidhan, Singrauli, Amul, Haldiram">
     <meta name="author" content="Abhishek Dairy & General Store">
     <meta name="robots" content="index, follow">
@@ -14,9 +15,9 @@
     <meta property="og:title" content="Abhishek Dairy & General Store - Your Neighborhood Kirana">
     <meta property="og:description"
         content="Fresh dairy products, groceries, snacks, and daily essentials with home delivery in Waidhan, Singrauli.">
-    <meta property="og:image" content="/Website.jpeg">
+    <meta property="og:image" content="/assets/images/Image_202602231055.jpeg">
 
-    <title>Abhishek Dairy Mart</title>
+    <title>Abhishek Dairy & General Store | Fresh Daily Essentials in Waidhan</title>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,7 +33,7 @@
     <script>
         window.tailwind = window.tailwind || {};
         window.tailwind.config = {
-            purge: ['./**/*.html', './public/js/**/*.js'],
+            purge: ['./**/*.html', './assets/js/**/*.js'],
             darkMode: false,
             theme: {
                 extend: {}
@@ -53,6 +54,12 @@
     <script src="https://cdn.tailwindcss.com" defer></script>
 
     <style>
+        :root {
+            --brand-emerald: #059669;
+            --brand-emerald-dark: #047857;
+            --brand-border: rgba(148, 163, 184, 0.22);
+        }
+
         /* Base Styles */
         * {
             margin: 0;
@@ -67,8 +74,8 @@
 
         body {
             font-family: 'Inter', sans-serif;
-            background: #fefefe;
-            color: #333;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 40%, #f2f7fb 100%);
+            color: #1e293b;
             overflow-x: hidden;
             font-size: 16px;
             line-height: 1.5;
@@ -104,12 +111,12 @@
         }
 
         .card-hover {
-            transition: all 0.3s ease;
+            transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
         }
 
         .card-hover:hover {
-            transform: translateY(-8px);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            transform: translateY(-6px);
+            box-shadow: 0 24px 45px -32px rgba(15, 23, 42, 0.45);
         }
 
         .category-icon {
@@ -155,8 +162,9 @@
         }
 
         .sticky-nav {
-            backdrop-filter: blur(10px);
-            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(14px);
+            background-color: rgba(255, 255, 255, 0.92);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
         }
 
         .floating-whatsapp {
@@ -189,6 +197,119 @@
             justify-content: center;
             font-weight: bold;
             font-size: 12px;
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.95);
+        }
+
+        .fa-solid,
+        .fa-regular,
+        .fa-brands {
+            line-height: 1;
+        }
+
+        .nav-link {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 0.55rem 0.95rem;
+            border-radius: 999px;
+        }
+
+        .nav-link::after {
+            content: "";
+            position: absolute;
+            left: 0.95rem;
+            right: 0.95rem;
+            bottom: 0.38rem;
+            height: 2px;
+            border-radius: 999px;
+            background: currentColor;
+            opacity: 0.28;
+            transform: scaleX(0);
+            transform-origin: center;
+            transition: transform 0.2s ease;
+        }
+
+        .nav-link:hover::after {
+            transform: scaleX(1);
+        }
+
+        .icon-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            box-shadow: 0 18px 35px -24px rgba(15, 23, 42, 0.58);
+        }
+
+        .icon-action:hover {
+            transform: translateY(-1px);
+        }
+
+        .header-icon-button {
+            box-shadow: 0 14px 28px -22px rgba(15, 23, 42, 0.45);
+        }
+
+        .header-icon-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 18px 32px -22px rgba(15, 23, 42, 0.48);
+        }
+
+        .search-shell input {
+            box-shadow: 0 18px 35px -28px rgba(15, 23, 42, 0.28);
+        }
+
+        .search-shell input:focus {
+            box-shadow: 0 20px 38px -28px rgba(5, 150, 105, 0.28);
+        }
+
+        .filter-btn {
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 14px 26px -24px rgba(15, 23, 42, 0.34);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .filter-btn:hover {
+            border-color: rgba(16, 185, 129, 0.35);
+            transform: translateY(-1px);
+        }
+
+        .filter-btn.active {
+            box-shadow: 0 18px 30px -20px rgba(5, 150, 105, 0.48);
+        }
+
+        .contact-card {
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 26px 55px -36px rgba(15, 23, 42, 0.8);
+        }
+
+        .footer-social {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 3rem;
+            height: 3rem;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(255, 255, 255, 0.05);
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        }
+
+        .footer-social:hover {
+            color: #fff;
+            border-color: rgba(16, 185, 129, 0.42);
+            background: rgba(16, 185, 129, 0.14);
+            transform: translateY(-1px);
+        }
+
+        .floating-whatsapp>div,
+        #backToTop {
+            border: 4px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.6);
+        }
+
+        #backToTop:hover {
+            transform: translateY(-1px);
         }
 
         /* Modal Styles */
@@ -217,6 +338,7 @@
             width: 100%;
             max-height: 90vh;
             overflow-y: auto;
+            border: 1px solid rgba(226, 232, 240, 0.95);
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
         }
 
@@ -328,7 +450,7 @@
             }
 
             header .fa-bars,
-            header .fa-shopping-cart {
+            header .fa-cart-shopping {
                 font-size: 1.25rem !important;
             }
 
@@ -445,7 +567,7 @@
                 font-size: 0.8rem !important;
             }
 
-            #productsContainer .fa-shopping-cart {
+            #productsContainer .fa-cart-shopping {
                 margin-right: 0.25rem;
             }
 
@@ -672,53 +794,63 @@
     </style>
 </head>
 
-<body class="bg-gray-50">
+<body data-page="home" class="bg-slate-50 text-slate-800">
     <!-- Header & Navigation -->
     <header class="sticky top-0 z-50 sticky-nav shadow-md" role="banner">
-        <div class="container mx-auto px-4 py-3">
-            <div class="flex justify-between items-center">
+        <div class="bg-slate-900 text-white">
+            <div class="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm">
+                <p class="font-medium tracking-[0.18em] text-emerald-200 uppercase">Open daily 8:00 AM to 10:00 PM</p>
+                <div class="flex flex-wrap items-center gap-4 text-slate-200">
+                    <a href="tel:7879355368" class="hover:text-white transition">Call: 7879355368</a>
+                    <span class="hidden sm:inline text-slate-500">|</span>
+                    <p>Free delivery above ₹299 within 5 km</p>
+                </div>
+            </div>
+        </div>
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between gap-6">
                 <div class="flex items-center space-x-3">
-                    <div class="bg-green-500 p-2 rounded-lg" aria-hidden="true">
-                        <i class="fas fa-store text-white text-2xl"></i>
+                    <div class="rounded-2xl bg-emerald-600 p-3 shadow-md" aria-hidden="true">
+                        <i class="fa-solid fa-store text-2xl text-white"></i>
                     </div>
                     <div>
-                        <h1 class="text-2xl font-bold text-gray-800">Abhishek Dairy & General Store</h1>
-                        <p class="text-sm text-gray-600">Dhotti, Waidhan, Singrauli</p>
+                        <h1 class="text-2xl font-bold text-slate-900">Abhishek Dairy & General Store</h1>
+                        <p class="text-sm text-slate-500">Dhotti, Waidhan, Singrauli</p>
                     </div>
                 </div>
-                <nav class="hidden md:flex space-x-8" role="navigation" aria-label="Main navigation">
-                    <a href="#home" class="text-gray-700 hover:text-blue-600 font-medium">Home</a>
-                    <a href="#products" class="text-gray-700 hover:text-blue-600 font-medium">Products</a>
-                    <a href="#categories" class="text-gray-700 hover:text-blue-600 font-medium">Categories</a>
-                    <a href="#contact" class="text-gray-700 hover:text-blue-600 font-medium">Contact</a>
+                <nav class="hidden md:flex items-center space-x-8" role="navigation" aria-label="Main navigation">
+                    <a href="#home" class="nav-link font-medium text-slate-700 transition hover:text-emerald-700">Home</a>
+                    <a href="#products" class="nav-link font-medium text-slate-700 transition hover:text-emerald-700">Products</a>
+                    <a href="#categories" class="nav-link font-medium text-slate-700 transition hover:text-emerald-700">Categories</a>
+                    <a href="#contact" class="nav-link font-medium text-slate-700 transition hover:text-emerald-700">Contact</a>
                 </nav>
                 <div class="flex items-center gap-4">
                     <!-- auth buttons will be injected here by JS -->
                     <div id="authArea" class="flex items-center gap-2">
                         <!-- placeholder -->
                     </div>
-                    <button id="headerCartBtn" class="relative text-gray-700 hover:text-blue-600 transition"
+                    <button id="headerCartBtn" class="header-icon-button relative rounded-full border border-slate-200 bg-white p-3 text-slate-700 transition hover:border-emerald-200 hover:text-emerald-700"
                         aria-label="Shopping cart">
-                        <i class="fas fa-shopping-cart text-2xl"></i>
+                        <i class="fa-solid fa-cart-shopping text-xl"></i>
                         <span id="headerCartCount"
                             class="absolute -top-2 -right-2 bg-red-600 text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center hidden"
                             aria-live="polite">0</span>
                     </button>
-                    <button class="md:hidden text-gray-700" id="menuToggle" aria-label="Toggle menu"
+                    <button class="header-icon-button rounded-full border border-slate-200 bg-white p-3 text-slate-700 md:hidden" id="menuToggle" aria-label="Toggle menu"
                         aria-expanded="false">
-                        <i class="fas fa-bars text-2xl"></i>
+                        <i class="fa-solid fa-bars text-xl"></i>
                     </button>
                 </div>
             </div>
         </div>
         <!-- Mobile Menu -->
-        <div class="hidden md:hidden bg-white shadow-lg" id="mobileMenu" role="navigation"
+        <div class="hidden border-t border-slate-200 bg-white shadow-lg md:hidden" id="mobileMenu" role="navigation"
             aria-label="Mobile navigation">
-            <div class="flex flex-col py-4 px-4 space-y-4">
-                <a href="#home" class="text-gray-700 hover:text-blue-600 font-medium py-2">Home</a>
-                <a href="#products" class="text-gray-700 hover:text-blue-600 font-medium py-2">Products</a>
-                <a href="#categories" class="text-gray-700 hover:text-blue-600 font-medium py-2">Categories</a>
-                <a href="#contact" class="text-gray-700 hover:text-blue-600 font-medium py-2">Contact</a>
+            <div class="flex flex-col gap-2 px-4 py-4">
+                <a href="#home" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Home</a>
+                <a href="#products" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Products</a>
+                <a href="#categories" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Categories</a>
+                <a href="#contact" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Contact</a>
             </div>
             <!-- mobile auth buttons -->
             <div id="authAreaMobile" class="flex flex-col py-4 px-4 space-y-2">
@@ -728,30 +860,74 @@
     </header>
 
     <!-- Hero Section -->
-    <section id="home" class="py-16 md:py-24 text-white relative" aria-label="Hero section"
-        style="background-image: url('Website.jpeg'); background-size: cover; background-position: center; background-repeat: no-repeat;">
-        <div class="absolute inset-0 bg-black bg-opacity-40"></div>
-        <div class="container mx-auto px-4 relative z-10">
-            <div class="flex flex-col md:flex-row items-center justify-between">
-                <div class="md:w-1/2 mb-10 md:mb-0">
-                    <h2 class="text-4xl md:text-5xl font-bold mb-4 text-white drop-shadow-lg">FRESH DAIRY & DAILY
-                        ESSENTIALS DELIVERED
-                    </h2>
-                    <p class="text-xl md:text-2xl mb-6 text-white drop-shadow">Your Trusted Neighborhood Kirana Store
-                        Providing
-                        Quality Products with Home Delivery in Waidhan, Singrauli.</p>
-                    <p class="text-lg md:text-xl mb-5 text-white drop-shadow">Save Big on Your Favorite Brands</p>
-                    <div class="flex flex-wrap gap-4">
-                        <a href="tel:7879355368"
-                            class="bg-red-600 border border-white text-white font-bold py-3 px-6 rounded-full hover:bg-white hover:text-red-600 transition"
-                            aria-label="Call store">
-                            <i class="fas fa-phone-alt mr-2"></i>Call Now
+    <section id="home" class="relative overflow-hidden bg-slate-950 py-16 text-white md:py-24" aria-label="Hero section">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.3),_transparent_40%),radial-gradient(circle_at_bottom_right,_rgba(59,130,246,0.22),_transparent_35%),linear-gradient(135deg,_#08111f,_#14253d_48%,_#0d7661_100%)]"></div>
+        <div class="container relative z-10 mx-auto px-4">
+            <div class="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+                <div class="max-w-2xl">
+                    <span class="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-100">Neighbourhood delivery, store-trust service</span>
+                    <h2 class="mt-6 text-4xl font-bold leading-tight md:text-6xl">Fresh dairy, grocery staples, snacks, and daily essentials delivered across Waidhan.</h2>
+                    <p class="mt-5 max-w-2xl text-lg leading-8 text-slate-200 md:text-xl">Browse the live catalog, fill your cart in minutes, and place your order on WhatsApp with a complete bill summary and delivery details.</p>
+                    <div class="mt-8 flex flex-wrap gap-4">
+                        <a href="#products"
+                            class="icon-action rounded-full bg-emerald-500 px-7 py-3 font-semibold text-slate-950 transition hover:bg-emerald-400"
+                            aria-label="Browse products">
+                            <i class="fa-solid fa-bag-shopping"></i><span>Browse Products</span>
+                        </a>
+                        <button id="heroCartBtn" type="button"
+                            class="icon-action rounded-full border border-white/20 bg-white/10 px-7 py-3 font-semibold text-white transition hover:bg-white/20"
+                            aria-label="Open cart">
+                            <i class="fa-solid fa-cart-shopping"></i><span>Open Cart</span>
+                        </button>
+                        <a href="https://wa.me/917879355368" target="_blank" rel="noopener noreferrer"
+                            class="icon-action rounded-full bg-[#25D366] px-7 py-3 font-semibold text-white transition hover:brightness-110"
+                            aria-label="Order on WhatsApp">
+                            <i class="fa-brands fa-whatsapp"></i><span>WhatsApp Order</span>
                         </a>
                         <a href="https://maps.app.goo.gl/82n2kAmGKj7sizYS6" target="_blank" rel="noopener noreferrer"
-                            class="bg-red-600 border border-white text-white font-bold py-3 px-6 rounded-full hover:bg-white hover:text-red-600 transition"
+                            class="icon-action rounded-full border border-white/20 bg-transparent px-7 py-3 font-semibold text-white transition hover:bg-white/10"
                             aria-label="Get directions to store">
-                            <i class="fas fa-map-marker-alt mr-2"></i>Visit Store
+                            <i class="fa-solid fa-location-dot"></i><span>Visit Store</span>
                         </a>
+                    </div>
+                    <div class="mt-10 grid gap-4 sm:grid-cols-3">
+                        <div class="rounded-3xl border border-white/10 bg-white/10 p-4 backdrop-blur">
+                            <p class="text-3xl font-bold">5 km</p>
+                            <p class="mt-2 text-sm text-slate-200">Fast local delivery radius from Dhotti, Waidhan.</p>
+                        </div>
+                        <div class="rounded-3xl border border-white/10 bg-white/10 p-4 backdrop-blur">
+                            <p class="text-3xl font-bold">₹299+</p>
+                            <p class="mt-2 text-sm text-slate-200">Unlock free delivery on bigger baskets.</p>
+                        </div>
+                        <div class="rounded-3xl border border-white/10 bg-white/10 p-4 backdrop-blur">
+                            <p class="text-3xl font-bold">7 days</p>
+                            <p class="mt-2 text-sm text-slate-200">Open every day for household refill runs.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="rounded-[2rem] border border-white/10 bg-white/10 p-6 shadow-2xl backdrop-blur">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-sm font-semibold uppercase tracking-[0.22em] text-emerald-200">Today at Abhishek Dairy</p>
+                            <h3 class="mt-3 text-3xl font-bold text-white">One trusted stop for milk, pantry refills, snacks, and quick WhatsApp ordering.</h3>
+                        </div>
+                        <span class="rounded-full bg-emerald-400/20 px-4 py-2 text-sm font-semibold text-emerald-100">Live catalog</span>
+                    </div>
+                    <div class="mt-8 space-y-4">
+                        <div class="rounded-3xl bg-white/10 p-4">
+                            <p class="text-sm uppercase tracking-[0.2em] text-slate-200">Why regulars use it</p>
+                            <p class="mt-2 text-lg font-semibold">Easy product search, quick reorder, and clean billing over WhatsApp.</p>
+                        </div>
+                        <div class="rounded-3xl bg-white/10 p-4">
+                            <p class="text-sm uppercase tracking-[0.2em] text-slate-200">Popular picks</p>
+                            <p class="mt-2 text-lg font-semibold">Amul dairy, Namkeen, beverages, kitchen essentials, sweets.</p>
+                        </div>
+                        <div class="rounded-3xl bg-white/10 p-4">
+                            <p class="text-sm uppercase tracking-[0.2em] text-slate-200">Need help right now?</p>
+                            <a href="tel:7879355368" class="mt-2 inline-flex items-center text-lg font-semibold text-white hover:text-emerald-200">
+                                <i class="fa-solid fa-phone mr-2"></i>Call 7879355368
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -759,25 +935,37 @@
     </section>
 
     <!-- Products Section -->
-    <section id="products" class="py-16 bg-gray-50" aria-labelledby="products-heading">
+    <section id="products" class="py-16 md:py-20" aria-labelledby="products-heading">
         <div class="container mx-auto px-4">
-            <div class="text-center mb-12">
-                <h2 id="products-heading" class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">Our Products</h2>
-                <p class="text-gray-600 max-w-2xl mx-auto">Fresh dairy products, groceries, snacks, beverages, and all
-                    daily essentials. Prices updated in real-time.</p>
+            <div class="mb-12 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                <div class="max-w-3xl">
+                    <p class="text-sm font-semibold uppercase tracking-[0.22em] text-emerald-700">Live catalog</p>
+                    <h2 id="products-heading" class="mt-3 text-3xl font-bold text-slate-900 md:text-5xl">Browse daily essentials without waiting for a call back.</h2>
+                    <p class="mt-4 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">Search the latest dairy, grocery, namkeen, beverage, and sweet items from the store. Add to cart instantly and send the final order on WhatsApp when you are ready.</p>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-3xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+                        <p class="text-sm uppercase tracking-[0.18em] text-slate-400">Store promise</p>
+                        <p class="mt-2 font-semibold text-slate-900">Fresh picks, straightforward pricing, and quick neighborhood delivery.</p>
+                    </div>
+                    <div class="rounded-3xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+                        <p class="text-sm uppercase tracking-[0.18em] text-slate-400">Order style</p>
+                        <p class="mt-2 font-semibold text-slate-900">Build the basket here, confirm the order over WhatsApp.</p>
+                    </div>
+                </div>
             </div>
 
             <!-- Search -->
             <div class="mb-8 flex justify-center">
-                <div class="relative w-full max-w-md">
+                <div class="search-shell relative w-full max-w-2xl">
                     <label for="searchProduct" class="sr-only">Search products</label>
-                    <input type="text" id="searchProduct" placeholder="Search for products..."
+                    <input type="text" id="searchProduct" placeholder="Search milk, namkeen, ghee, beverages, sweets..."
                         aria-label="Search products"
-                        class="w-full p-4 pl-12 rounded-xl border border-gray-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <i class="fas fa-search absolute left-4 top-5 text-gray-400" aria-hidden="true"></i>
-                    <button id="clearSearch" class="absolute right-4 top-5 text-gray-400 hover:text-gray-600 hidden"
+                        class="w-full rounded-[1.5rem] border border-slate-200 bg-white p-4 pl-12 pr-14 text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"></i>
+                    <button id="clearSearch" class="absolute right-3 top-1/2 hidden flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
                         aria-label="Clear search">
-                        <i class="fas fa-times"></i>
+                        <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
             </div>
@@ -785,28 +973,28 @@
             <!-- Category Filters -->
             <div class="mb-8 flex justify-center" role="group" aria-label="Product categories">
                 <div id="categoryFilters" class="flex justify-center flex-wrap gap-2">
-                    <button class="filter-btn px-4 py-2 rounded-full bg-blue-600 text-white font-medium active"
+                    <button class="filter-btn px-4 py-2 rounded-full bg-emerald-600 text-white font-medium active"
                         data-category="all">All Items</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="dairy">Dairy</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="grocery">Groceries</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="beverages">Beverages</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="snacks">Snacks</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="ready-to-eat">Ready to Eat</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="sweets">Sweets</button>
                     <button
-                        class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-medium hover:bg-blue-100"
+                        class="filter-btn px-4 py-2 rounded-full bg-white text-slate-600 font-medium"
                         data-category="namkeen">Namkeen</button>
                 </div>
             </div>
@@ -829,7 +1017,7 @@
 
             <!-- No Products Found -->
             <div id="noProducts" class="hidden text-center py-12" role="status" aria-live="polite">
-                <i class="fas fa-search text-5xl text-gray-300 mb-4" aria-hidden="true"></i>
+                <i class="fa-solid fa-magnifying-glass text-5xl text-gray-300 mb-4" aria-hidden="true"></i>
                 <h3 class="text-2xl font-bold text-gray-500">No products found</h3>
                 <p class="text-gray-400">Try searching for a different item</p>
             </div>
@@ -837,64 +1025,65 @@
     </section>
 
     <!-- Categories -->
-    <section id="categories" class="py-16 bg-white" aria-labelledby="categories-heading">
+    <section id="categories" class="bg-white py-16 md:py-20" aria-labelledby="categories-heading">
         <div class="container mx-auto px-4">
             <div class="text-center mb-12">
-                <h2 id="categories-heading" class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">Shop by Category
+                <p class="text-sm font-semibold uppercase tracking-[0.22em] text-emerald-700">Fast product paths</p>
+                <h2 id="categories-heading" class="mt-3 text-3xl md:text-4xl font-bold text-slate-900 mb-4">Shop by Category
                 </h2>
-                <p class="text-gray-600 max-w-2xl mx-auto">Everything you need for your home, neatly organized</p>
+                <p class="mx-auto max-w-2xl text-slate-600">Jump straight into the shelves you restock most often at home.</p>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 justify-items-center">
                 <!-- Dairy -->
-                <div class="bg-blue-50 rounded-2xl p-6 text-center card-hover w-full cursor-pointer"
+                <div class="bg-blue-50 rounded-2xl border border-blue-100 p-6 text-center card-hover w-full cursor-pointer shadow-sm"
                     onclick="filterByCategory('dairy')" role="button" tabindex="0" aria-label="Browse Dairy products">
                     <div class="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 category-icon"
                         aria-hidden="true">
-                        <i class="fas fa-cheese text-blue-600 text-2xl"></i>
+                        <i class="fa-solid fa-cheese text-blue-600 text-2xl"></i>
                     </div>
                     <h3 class="font-bold text-gray-800">Fresh Dairy</h3>
                     <p class="text-sm text-gray-600 mt-2">Milk, Curd, Paneer, Ghee</p>
                 </div>
 
                 <!-- Beverages -->
-                <div class="bg-yellow-50 rounded-2xl p-6 text-center card-hover w-full cursor-pointer"
+                <div class="bg-yellow-50 rounded-2xl border border-yellow-100 p-6 text-center card-hover w-full cursor-pointer shadow-sm"
                     onclick="filterByCategory('beverages')" role="button" tabindex="0" aria-label="Browse Beverages">
                     <div class="bg-yellow-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 category-icon"
                         aria-hidden="true">
-                        <i class="fas fa-wine-bottle text-yellow-600 text-2xl"></i>
+                        <i class="fa-solid fa-wine-bottle text-yellow-600 text-2xl"></i>
                     </div>
                     <h3 class="font-bold text-gray-800">Beverages</h3>
                     <p class="text-sm text-gray-600 mt-2">Coldrinks, soda, water Bottel</p>
                 </div>
 
                 <!-- Snacks -->
-                <div class="bg-purple-50 rounded-2xl p-6 text-center card-hover w-full cursor-pointer"
+                <div class="bg-purple-50 rounded-2xl border border-purple-100 p-6 text-center card-hover w-full cursor-pointer shadow-sm"
                     onclick="filterByCategory('snacks')" role="button" tabindex="0" aria-label="Browse Snacks">
                     <div class="bg-purple-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 category-icon"
                         aria-hidden="true">
-                        <i class="fas fa-cookie text-purple-600 text-2xl"></i>
+                        <i class="fa-solid fa-cookie text-purple-600 text-2xl"></i>
                     </div>
                     <h3 class="font-bold text-gray-800">Snacks</h3>
                     <p class="text-sm text-gray-600 mt-2">Chips, Biscuits, Cookies</p>
                 </div>
 
                 <!-- Sweets -->
-                <div class="bg-green-50 rounded-2xl p-6 text-center card-hover w-full cursor-pointer"
+                <div class="bg-green-50 rounded-2xl border border-green-100 p-6 text-center card-hover w-full cursor-pointer shadow-sm"
                     onclick="filterByCategory('sweets')" role="button" tabindex="0" aria-label="Browse Sweets">
                     <div class="bg-green-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 category-icon"
                         aria-hidden="true">
-                        <i class="fas fa-ice-cream text-green-600 text-2xl"></i>
+                        <i class="fa-solid fa-ice-cream text-green-600 text-2xl"></i>
                     </div>
                     <h3 class="font-bold text-gray-800">Sweets</h3>
                     <p class="text-sm text-gray-600 mt-2">Sweets, Soan Papdi, Gulab Jamun</p>
                 </div>
 
                 <!-- Grocery -->
-                <div class="bg-red-50 rounded-2xl p-6 text-center card-hover w-full cursor-pointer"
+                <div class="bg-red-50 rounded-2xl border border-red-100 p-6 text-center card-hover w-full cursor-pointer shadow-sm"
                     onclick="filterByCategory('grocery')" role="button" tabindex="0" aria-label="Browse Grocery">
                     <div class="bg-red-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 category-icon"
                         aria-hidden="true">
-                        <i class="fas fa-utensils text-red-600 text-2xl"></i>
+                        <i class="fa-solid fa-utensils text-red-600 text-2xl"></i>
                     </div>
                     <h3 class="font-bold text-gray-800">Kitchen Essentials</h3>
                     <p class="text-sm text-gray-600 mt-2">Spices, Oil, Flour, Rice</p>
@@ -904,20 +1093,21 @@
     </section>
 
     <!-- Contact Section -->
-    <section id="contact" class="py-16 bg-gray-900 text-white" aria-labelledby="contact-heading">
+    <section id="contact" class="bg-slate-950 py-16 text-white md:py-20" aria-labelledby="contact-heading">
         <div class="container mx-auto px-4">
             <div class="text-center mb-12">
-                <h2 id="contact-heading" class="text-3xl md:text-4xl font-bold mb-4">Visit Our Store</h2>
-                <p class="text-gray-300 max-w-2xl mx-auto">We're here to serve you with a smile and quality products</p>
+                <p class="text-sm font-semibold uppercase tracking-[0.22em] text-emerald-200">Visit or call anytime</p>
+                <h2 id="contact-heading" class="mt-3 text-3xl md:text-4xl font-bold mb-4">Visit Our Store</h2>
+                <p class="mx-auto max-w-2xl text-slate-300">Need a fast refill run, delivery help, or product confirmation? Reach the store directly.</p>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
                 <div>
-                    <div class="bg-gray-800 rounded-2xl p-8 shadow-xl">
+                    <div class="contact-card bg-gray-800 rounded-[2rem] p-8 shadow-xl">
                         <h3 class="text-2xl font-bold mb-6">Store Information</h3>
                         <div class="space-y-6">
                             <div class="flex items-start">
                                 <div class="bg-blue-500 p-3 rounded-lg mr-4" aria-hidden="true">
-                                    <i class="fas fa-map-marker-alt text-white"></i>
+                                    <i class="fa-solid fa-location-dot text-white"></i>
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-lg mb-1">Address</h4>
@@ -927,7 +1117,7 @@
                             </div>
                             <div class="flex items-start">
                                 <div class="bg-green-500 p-3 rounded-lg mr-4" aria-hidden="true">
-                                    <i class="fas fa-phone-alt text-white"></i>
+                                    <i class="fa-solid fa-phone text-white"></i>
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-lg mb-1">Phone Number</h4>
@@ -936,7 +1126,7 @@
                             </div>
                             <div class="flex items-start">
                                 <div class="bg-yellow-500 p-3 rounded-lg mr-4" aria-hidden="true">
-                                    <i class="fas fa-clock text-white"></i>
+                                    <i class="fa-solid fa-clock text-white"></i>
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-lg mb-1">Opening Hours</h4>
@@ -947,19 +1137,19 @@
                     </div>
                 </div>
                 <div>
-                    <div class="bg-gray-800 rounded-2xl p-8 shadow-xl h-full">
+                    <div class="contact-card bg-gray-800 rounded-[2rem] p-8 shadow-xl h-full">
                         <h3 class="text-2xl font-bold mb-6">Quick Contact</h3>
                         <p class="text-gray-300 mb-6">Have questions or need home delivery? Reach out to us!</p>
                         <div class="space-y-4">
                             <a href="tel:7879355368"
-                                class="block bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl text-center transition"
+                                class="icon-action inline-flex w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl text-center transition"
                                 aria-label="Call store for enquiries">
-                                <i class="fas fa-phone-alt mr-2"></i>Call Now for Enquiries
+                                <i class="fa-solid fa-phone"></i><span>Call Now for Enquiries</span>
                             </a>
                             <a href="https://wa.me/917879355368" target="_blank" rel="noopener noreferrer"
-                                class="block bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-xl text-center transition"
+                                class="icon-action inline-flex w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-xl text-center transition"
                                 aria-label="Order via WhatsApp">
-                                <i class="fab fa-whatsapp mr-2"></i>WhatsApp Order
+                                <i class="fa-brands fa-whatsapp"></i><span>WhatsApp Order</span>
                             </a>
                             <div class="bg-gray-700 rounded-xl p-4 text-center">
                                 <p class="text-gray-300">Home delivery available within 5km radius. Minimum order: ₹299
@@ -979,22 +1169,22 @@
                 <div class="mb-6 md:mb-0">
                     <div class="flex items-center space-x-3 mb-4">
                         <div class="bg-green-500 p-2 rounded-lg" aria-hidden="true">
-                            <i class="fas fa-store text-white"></i>
+                            <i class="fa-solid fa-store text-white"></i>
                         </div>
                         <h3 class="text-xl font-bold text-white">Abhishek Dairy & General Store</h3>
                     </div>
                     <p class="text-gray-400">Serving Waidhan with quality products since January 2025</p>
                 </div>
-                <div class="flex space-x-6">
-                    <a href="tel:7879355368" class="text-gray-400 hover:text-white" aria-label="Call store">
-                        <i class="fas fa-phone-alt text-xl"></i>
+                <div class="flex space-x-4">
+                    <a href="tel:7879355368" class="footer-social text-gray-400 hover:text-white" aria-label="Call store">
+                        <i class="fa-solid fa-phone text-xl"></i>
                     </a>
                     <a href="https://wa.me/917879355368" target="_blank" rel="noopener noreferrer"
-                        class="text-gray-400 hover:text-white" aria-label="WhatsApp">
-                        <i class="fab fa-whatsapp text-xl"></i>
+                        class="footer-social text-gray-400 hover:text-white" aria-label="WhatsApp">
+                        <i class="fa-brands fa-whatsapp text-xl"></i>
                     </a>
-                    <a href="#" class="text-gray-400 hover:text-white" aria-label="Location">
-                        <i class="fas fa-map-marker-alt text-xl"></i>
+                    <a href="https://maps.app.goo.gl/82n2kAmGKj7sizYS6" target="_blank" rel="noopener noreferrer" class="footer-social text-gray-400 hover:text-white" aria-label="Location">
+                        <i class="fa-solid fa-location-dot text-xl"></i>
                     </a>
                 </div>
             </div>
@@ -1009,14 +1199,14 @@
     <a href="https://wa.me/917879355368" target="_blank" rel="noopener noreferrer"
         class="fixed bottom-6 right-6 z-40 floating-whatsapp" aria-label="Order via WhatsApp">
         <div class="bg-green-500 text-white p-4 rounded-full shadow-2xl pulse-ring">
-            <i class="fab fa-whatsapp text-3xl"></i>
+            <i class="fa-brands fa-whatsapp text-3xl"></i>
         </div>
     </a>
 
     <!-- Back to Top -->
     <button id="backToTop" class="fixed bottom-6 left-6 z-40 bg-blue-600 text-white p-3 rounded-full shadow-2xl hidden"
         aria-label="Back to top">
-        <i class="fas fa-chevron-up"></i>
+        <i class="fa-solid fa-chevron-up"></i>
     </button>
 
     <!-- Cart Modal -->
@@ -1025,8 +1215,13 @@
             <div
                 class="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 rounded-t-2xl flex justify-between items-center sticky top-0 shadow-lg">
                 <div>
-                    <h2 id="cart-modal-title" class="text-2xl font-bold">🛒 Your Cart</h2>
-                    <p class="text-blue-100 text-sm" id="cartItemCount">0 items</p>
+                    <h2 id="cart-modal-title" class="flex items-center gap-3 text-2xl font-bold">
+                        <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 text-lg">
+                            <i class="fa-solid fa-cart-shopping"></i>
+                        </span>
+                        <span>Your Cart</span>
+                    </h2>
+                    <p class="mt-2 text-blue-100 text-sm" id="cartItemCount">0 items</p>
                 </div>
                 <button id="closeCart"
                     class="text-3xl hover:text-blue-200 transition w-10 h-10 flex items-center justify-center"
@@ -1038,7 +1233,7 @@
             </div>
 
             <div id="emptyCartMessage" class="p-12 text-center">
-                <i class="fas fa-shopping-cart text-6xl text-gray-300 mb-4" aria-hidden="true"></i>
+                <i class="fa-solid fa-cart-shopping text-6xl text-gray-300 mb-4" aria-hidden="true"></i>
                 <h3 class="text-2xl font-bold text-gray-500 mb-2">Your cart is empty</h3>
                 <p class="text-gray-400 mb-4">Add products to get started!</p>
                 <button onclick="document.getElementById('cartModal').classList.remove('active')"
@@ -1048,35 +1243,36 @@
             </div>
 
             <!-- Cart Summary Section -->
-            <div id="cartSummarySection" class="hidden border-t border-gray-300 bg-gray-50 p-6 space-y-4">
-                <div class="bg-white rounded-lg p-4 space-y-2">
+            <div id="cartSummarySection" class="hidden space-y-4 border-t border-slate-200 bg-slate-50 p-6">
+                <div class="space-y-2 rounded-3xl border border-slate-200 bg-white p-5">
                     <div class="flex justify-between">
-                        <span class="text-gray-600">Subtotal:</span>
-                        <span class="font-semibold text-gray-800" id="subtotal">₹0</span>
+                        <span class="text-slate-600">Subtotal:</span>
+                        <span class="font-semibold text-slate-800" id="subtotal">₹0</span>
                     </div>
                     <!-- coupon row (hidden until applied) -->
                     <div class="flex justify-between items-center hidden" id="discountRow">
-                        <span class="text-gray-600">Discount:</span>
-                        <span class="font-semibold text-green-600" id="discountAmount">-₹0</span>
+                        <span class="text-slate-600">Discount:</span>
+                        <span class="font-semibold text-emerald-600" id="discountAmount">-₹0</span>
                     </div>
                     <div class="flex justify-between">
-                        <span class="text-gray-600">Delivery Charge:</span>
-                        <span class="font-semibold text-gray-800">₹50</span>
+                        <span class="text-slate-600">Delivery Charge:</span>
+                        <span class="font-semibold text-slate-800" id="deliveryCharge">₹50</span>
                     </div>
-                    <div class="border-t pt-2 flex justify-between items-center">
+                    <div class="flex items-center justify-between border-t border-slate-200 pt-2">
                         <span class="font-bold text-lg">Total Amount:</span>
-                        <span class="font-bold text-2xl text-green-600" id="totalAmount">₹0</span>
+                        <span class="font-bold text-2xl text-emerald-600" id="totalAmount">₹0</span>
                     </div>
+                    <p id="minimumOrderNote" class="text-sm text-slate-500">Add more items to unlock free delivery.</p>
                 </div>
 
                 <!-- Coupon Code -->
-                <div class="bg-white rounded-lg p-4 space-y-3">
-                    <h3 class="font-bold text-gray-800 mb-2">🎟️ Have a coupon?</h3>
+                <div class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5">
+                    <h3 class="mb-2 font-bold text-slate-800">🎟️ Have a coupon?</h3>
                     <div class="flex gap-2">
                         <input type="text" id="couponCode" placeholder="Enter coupon code"
-                            class="flex-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent">
+                            class="flex-1 rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <button id="applyCouponBtn"
-                            class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium">
+                            class="rounded-2xl bg-emerald-600 px-4 py-2 font-medium text-white transition hover:bg-emerald-700">
                             Apply
                         </button>
                     </div>
@@ -1084,29 +1280,29 @@
                 </div>
 
                 <!-- Customer Details Form -->
-                <div class="bg-white rounded-lg p-4 space-y-3">
-                    <h3 class="font-bold text-gray-800 mb-3">📋 Delivery Details</h3>
+                <div class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5">
+                    <h3 class="mb-3 font-bold text-slate-800">📋 Delivery Details</h3>
                     <label for="customerName" class="sr-only">Your Full Name</label>
                     <input type="text" id="customerName" placeholder="👤 Your Full Name"
-                        class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        class="w-full rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <label for="customerPhone" class="sr-only">Phone Number</label>
                     <input type="tel" id="customerPhone" placeholder="📱 Phone Number"
-                        class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        class="w-full rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <label for="deliveryAddress" class="sr-only">Complete Delivery Address</label>
                     <textarea id="deliveryAddress" placeholder="📍 Complete Delivery Address (with Landmark)" rows="3"
-                        class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"></textarea>
+                        class="w-full resize-none rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
                 </div>
 
                 <!-- Order Button -->
                 <button id="orderWhatsappBtn"
-                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-lg transition flex items-center justify-center gap-3 shadow-lg hover:shadow-xl">
-                    <i class="fab fa-whatsapp text-2xl"></i>
+                    class="flex w-full items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-6 py-4 font-bold text-white shadow-lg transition hover:bg-emerald-700 hover:shadow-xl">
+                    <i class="fa-brands fa-whatsapp text-2xl"></i>
                     <span>Place Order on WhatsApp</span>
                 </button>
 
-                <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
-                    <i class="fas fa-info-circle mr-2"></i>
-                    We will confirm your order within 5 minutes via WhatsApp
+                <div class="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800">
+                    <i class="fa-solid fa-circle-info mt-0.5"></i>
+                    <span>We will confirm your order within 5 minutes via WhatsApp</span>
                 </div>
             </div>
         </div>
@@ -1115,101 +1311,130 @@
     <!-- LOGIN / REGISTER / PROFILE MODALS -->
     <!-- Login Modal -->
     <div id="loginModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
-        <div class="modal-content p-6">
-            <h2 id="login-modal-title" class="text-2xl font-bold mb-4">Login</h2>
+        <div class="modal-content relative p-6">
+            <h2 id="login-modal-title" class="mb-2 text-2xl font-bold text-slate-900">Login to continue</h2>
+            <p class="mb-4 text-sm text-slate-500">Use your email or username to continue shopping and manage orders.</p>
             <form id="loginForm" class="space-y-4">
-                <input type="text" id="loginPhone" placeholder="Phone" class="w-full p-3 border rounded" required>
-                <input type="password" id="loginPassword" placeholder="Password" class="w-full p-3 border rounded"
+                <div id="loginFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
+                <input type="text" id="loginIdentifier" placeholder="Email or username" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="password" id="loginPassword" placeholder="Password" class="w-full rounded-2xl border border-slate-200 p-3"
                     required>
                 <div class="flex items-center justify-between">
-                    <label class="flex items-center"><input type="checkbox" id="rememberMe" class="mr-2">Remember
+                    <label class="flex items-center text-sm text-slate-600"><input type="checkbox" id="rememberMe" class="mr-2">Remember
                         me</label>
-                    <button type="button" id="showForgot" class="text-blue-600 hover:underline text-sm">Forgot?</button>
+                    <button type="button" id="showForgot" class="text-sm text-emerald-700 hover:underline">Forgot?</button>
                 </div>
-                <button type="submit" class="w-full bg-blue-600 text-white p-3 rounded">Login</button>
+                <button id="loginSubmitBtn" type="submit" class="w-full rounded-2xl bg-slate-900 p-3 font-semibold text-white transition hover:bg-emerald-600">Login</button>
             </form>
-            <p class="mt-4 text-center">Don't have an account? <button id="showRegister"
-                    class="text-blue-600 hover:underline">Register</button></p>
-            <button class="absolute top-4 right-4 text-2xl" id="closeLogin">&times;</button>
+            <p class="mt-4 text-center text-sm text-slate-500">Don't have an account? <button id="showRegister"
+                    class="font-semibold text-emerald-700 hover:underline">Create one</button></p>
+            <button class="absolute right-4 top-4 text-2xl text-slate-400" id="closeLogin">&times;</button>
         </div>
     </div>
 
     <!-- Register Modal -->
     <div id="registerModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="register-modal-title">
-        <div class="modal-content p-6">
-            <h2 id="register-modal-title" class="text-2xl font-bold mb-4">Register</h2>
+        <div class="modal-content relative p-6">
+            <h2 id="register-modal-title" class="mb-2 text-2xl font-bold text-slate-900">Create your customer account</h2>
+            <p class="mb-4 text-sm text-slate-500">Verify your email, save your details, and manage future orders more easily.</p>
             <form id="registerForm" class="space-y-4">
-                <input type="text" id="regName" placeholder="Full Name" class="w-full p-3 border rounded" required>
-                <input type="text" id="regPhone" placeholder="Phone" class="w-full p-3 border rounded" required>
-                <input type="email" id="regEmail" placeholder="Email (optional)" class="w-full p-3 border rounded">
-                <input type="password" id="regPassword" placeholder="Password" class="w-full p-3 border rounded"
+                <div id="registerFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
+                <input type="text" id="regName" placeholder="Full Name" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="email" id="regEmail" placeholder="Email address" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <div class="flex gap-2">
+                    <button id="sendOtpBtn" type="button" class="rounded-2xl border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50">Send OTP</button>
+                    <span id="emailVerifiedPill" class="hidden rounded-full bg-emerald-100 px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Email verified</span>
+                </div>
+                <div id="emailOtpRow" class="hidden space-y-2">
+                    <div class="flex gap-2">
+                        <input type="text" id="regOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="flex-1 rounded-2xl border border-slate-200 p-3">
+                        <button id="verifyOtpBtn" type="button" class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700">Verify OTP</button>
+                    </div>
+                </div>
+                <input type="tel" id="regPhone" placeholder="Phone number" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="password" id="regPassword" placeholder="Password" class="w-full rounded-2xl border border-slate-200 p-3"
                     required>
-                <button type="submit" class="w-full bg-green-600 text-white p-3 rounded">Register</button>
+                <input type="password" id="regConfirmPassword" placeholder="Confirm password" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <button id="registerSubmitBtn" type="submit" class="w-full rounded-2xl bg-slate-900 p-3 font-semibold text-white transition hover:bg-emerald-600">Create account</button>
             </form>
-            <p class="mt-4 text-center">Already have an account? <button id="showLoginFromRegister"
-                    class="text-blue-600 hover:underline">Login</button></p>
-            <button class="absolute top-4 right-4 text-2xl" id="closeRegister">&times;</button>
+            <p class="mt-4 text-center text-sm text-slate-500">Already have an account? <button id="showLoginFromRegister"
+                    class="font-semibold text-emerald-700 hover:underline">Login</button></p>
+            <button class="absolute right-4 top-4 text-2xl text-slate-400" id="closeRegister">&times;</button>
         </div>
     </div>
 
     <!-- Forgot Password Modal -->
     <div id="forgotModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="forgot-modal-title">
-        <div class="modal-content p-6">
-            <h2 id="forgot-modal-title" class="text-2xl font-bold mb-4">Forgot Password</h2>
+        <div class="modal-content relative p-6">
+            <h2 id="forgot-modal-title" class="mb-2 text-2xl font-bold text-slate-900">Forgot Password</h2>
+            <p class="mb-4 text-sm text-slate-500">We will send reset instructions to your registered email.</p>
             <form id="forgotForm" class="space-y-4">
-                <input type="email" id="forgotEmail" placeholder="Email" class="w-full p-3 border rounded" required>
-                <button type="submit" class="w-full bg-yellow-600 text-white p-3 rounded">Send Reset Link</button>
+                <div id="forgotFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
+                <input type="email" id="forgotEmail" placeholder="Email" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <button id="forgotSubmitBtn" type="submit" class="w-full rounded-2xl bg-amber-500 p-3 font-semibold text-slate-950">Send Reset Link</button>
             </form>
-            <button class="absolute top-4 right-4 text-2xl" id="closeForgot">&times;</button>
+            <p class="mt-4 text-center text-sm text-slate-500">Already have a reset token? <button id="showReset"
+                    class="font-semibold text-emerald-700 hover:underline">Reset password</button></p>
+            <button class="absolute right-4 top-4 text-2xl text-slate-400" id="closeForgot">&times;</button>
         </div>
     </div>
 
     <!-- Reset Password Modal -->
     <div id="resetModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
-        <div class="modal-content p-6">
-            <h2 id="reset-modal-title" class="text-2xl font-bold mb-4">Reset Password</h2>
+        <div class="modal-content relative p-6">
+            <h2 id="reset-modal-title" class="mb-2 text-2xl font-bold text-slate-900">Reset Password</h2>
+            <p class="mb-4 text-sm text-slate-500">Paste the reset token from your email and choose a new password.</p>
             <form id="resetForm" class="space-y-4">
-                <input type="text" id="resetTokenInput" placeholder="Reset Token" class="w-full p-3 border rounded"
+                <div id="resetFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
+                <input type="text" id="resetTokenInput" placeholder="Reset Token" class="w-full rounded-2xl border border-slate-200 p-3"
                     required>
                 <input type="password" id="resetNewPassword" placeholder="New Password"
-                    class="w-full p-3 border rounded" required>
+                    class="w-full rounded-2xl border border-slate-200 p-3" required>
                 <input type="password" id="resetConfirmPassword" placeholder="Confirm Password"
-                    class="w-full p-3 border rounded" required>
-                <button type="submit" class="w-full bg-blue-600 text-white p-3 rounded">Reset</button>
+                    class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <button id="resetSubmitBtn" type="submit" class="w-full rounded-2xl bg-slate-900 p-3 font-semibold text-white transition hover:bg-emerald-600">Reset password</button>
             </form>
-            <button class="absolute top-4 right-4 text-2xl" id="closeReset">&times;</button>
+            <button class="absolute right-4 top-4 text-2xl text-slate-400" id="closeReset">&times;</button>
         </div>
     </div>
 
     <!-- Profile Modal -->
     <div id="profileModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
-        <div class="modal-content p-6">
-            <h2 id="profile-modal-title" class="text-2xl font-bold mb-4">My Profile</h2>
+        <div class="modal-content relative p-6">
+            <h2 id="profile-modal-title" class="mb-2 text-2xl font-bold text-slate-900">My Profile</h2>
+            <p class="mb-4 text-sm text-slate-500">Keep your details updated for faster repeat orders and delivery calls.</p>
             <form id="profileForm" class="space-y-4">
-                <input type="text" id="profileName" placeholder="Full Name" class="w-full p-3 border rounded" required>
-                <input type="email" id="profileEmail" placeholder="Email" class="w-full p-3 border rounded">
-                <button type="submit" class="w-full bg-green-600 text-white p-3 rounded">Update</button>
+                <div id="profileFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
+                <input type="text" id="profileName" placeholder="Full Name" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="email" id="profileEmail" placeholder="Email" class="w-full rounded-2xl border border-slate-200 p-3">
+                <input type="tel" id="profilePhone" placeholder="Phone number" class="w-full rounded-2xl border border-slate-200 p-3">
+                <input type="text" id="profileUsername" placeholder="Username" class="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-slate-500" readonly>
+                <div class="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div>
+                        <p class="text-xs uppercase tracking-[0.18em] text-slate-400">Email status</p>
+                        <p id="profileVerified" class="font-semibold text-slate-700">-</p>
+                    </div>
+                    <div id="verifyEmailAction" class="hidden">
+                        <button id="verifyEmailBtn" type="button" class="rounded-full border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50">Send OTP</button>
+                    </div>
+                </div>
+                <button id="profileSubmitBtn" type="submit" class="w-full rounded-2xl bg-emerald-600 p-3 font-semibold text-white transition hover:bg-emerald-700">Update profile</button>
             </form>
             <hr class="my-4">
             <div id="profileOrders">
-                <h3 class="text-lg font-bold mb-2">Your Orders</h3>
+                <h3 class="mb-2 text-lg font-bold text-slate-900">Your Orders</h3>
                 <ul class="space-y-2 text-sm text-gray-700" id="ordersList">
                     <!-- orders populated by JS -->
                 </ul>
             </div>
-            <button class="absolute top-4 right-4 text-2xl" id="closeProfile">&times;</button>
+            <button class="absolute right-4 top-4 text-2xl text-slate-400" id="closeProfile">&times;</button>
         </div>
     </div>
 
     <!-- External JavaScript Files -->
+    <script defer src="./assets/js/runtimeConfig.js"></script>
     <!-- module-based scripts with defer for non-blocking load -->
-    <script type="module" defer src="/public/js/appState.js"></script>
-    <script type="module" defer src="/public/js/services/api.js"></script>
-    <script type="module" defer src="/public/js/services/cart.js"></script>
-    <script type="module" defer src="/public/js/components/productCard.js"></script>
-    <script type="module" defer src="/public/js/authHelpers.js"></script>
-    <script type="module" defer src="/public/js/uiManager.js"></script>
-    <script type="module" defer src="/public/js/init.js"></script>
+    <script type="module" defer src="./assets/js/init.js"></script>
 </body>
 
 </html>

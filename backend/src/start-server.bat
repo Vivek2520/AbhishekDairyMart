@@ -1,36 +1,22 @@
 @echo off
-REM Abhishek Dairy Store - Server Startup Script
+REM Abhishek Dairy Store - Server Startup Script (compat wrapper)
 
-setlocal enabledelayedexpansion
+setlocal
+cd /d "%~dp0\..\.."
 
 echo ================================================
 echo   Abhishek Dairy ^& General Store - API Server
 echo ================================================
 echo.
 
-REM Check if node modules exist
-if not exist "node_modules" (
-    echo [INFO] Installing dependencies...
-    REM Use local npm if in nodejs folder
-    if exist "..\..\nodejs\node-v20.11.0-win-x64\npm.cmd" (
-        call "..\..\nodejs\node-v20.11.0-win-x64\npm.cmd" install
-    ) else (
-        echo [ERROR] npm not found. Please ensure Node.js is installed.
-        pause
-        exit /b 1
-    )
+if exist "start-backend.bat" (
+    call "start-backend.bat"
+    exit /b %errorlevel%
 )
 
+echo [WARN] start-backend.bat not found, using fallback start command...
 echo.
-echo [INFO] Starting server...
+node backend\src\server.js
 echo.
-
-REM Try to run node with full path
-if exist "..\..\nodejs\node-v20.11.0-win-x64\node.exe" (
-    call "..\..\nodejs\node-v20.11.0-win-x64\node.exe" server.js
-) else (
-    REM Fallback to PATH
-    node server.js
-)
-
-pause
+echo Backend stopped. Press any key to close.
+pause >nul

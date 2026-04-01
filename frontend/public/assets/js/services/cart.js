@@ -6,8 +6,10 @@
  */
 
 const CART_STORAGE_KEY = 'abhishek_cart';
-const DELIVERY_CHARGE = 50;
-const MIN_ORDER_AMOUNT = 299;
+const DEFAULT_CART_CONFIG = {
+    deliveryCharge: 50,
+    minOrderAmount: 299
+};
 
 /**
  * Cart Service class
@@ -18,6 +20,9 @@ export class CartService {
         this.items = [];
         this.couponCode = null;
         this.discount = 0;
+        this.couponMeta = null;
+        this.config = { ...DEFAULT_CART_CONFIG };
+        this.listeners = new Set();
         this.load();
     }
 
@@ -32,14 +37,18 @@ export class CartService {
                 this.items = data.items || [];
                 this.couponCode = data.couponCode || null;
                 this.discount = data.discount || 0;
+                this.couponMeta = data.couponMeta || null;
             } else {
                 this.items = [];
             }
+            this.notify();
         } catch (error) {
             console.error('[Cart] Failed to load cart:', error);
             this.items = [];
             this.couponCode = null;
             this.discount = 0;
+            this.couponMeta = null;
+            this.notify();
         }
     }
 
@@ -51,8 +60,10 @@ export class CartService {
             localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({
                 items: this.items,
                 couponCode: this.couponCode,
-                discount: this.discount
+                discount: this.discount,
+                couponMeta: this.couponMeta
             }));
+            this.notify();
         } catch (error) {
             console.error('[Cart] Failed to save cart:', error);
         }
@@ -92,12 +103,26 @@ export class CartService {
         return this.discount || 0;
     }
 
+    getCouponMeta() {
+        return this.couponMeta || null;
+    }
+
+    setConfig(nextConfig = {}) {
+        this.config = {
+            ...this.config,
+            deliveryCharge: Number(nextConfig.deliveryCharge ?? this.config.deliveryCharge ?? DEFAULT_CART_CONFIG.deliveryCharge),
+            minOrderAmount: Number(nextConfig.minOrderAmount ?? this.config.minOrderAmount ?? DEFAULT_CART_CONFIG.minOrderAmount)
+        };
+        this.notify();
+    }
+
     /**
      * Apply coupon locally
      */
-    applyCoupon(code, amount) {
+    applyCoupon(code, amount, meta = null) {
         this.couponCode = code;
         this.discount = amount || 0;
+        this.couponMeta = meta || null;
         this.save();
     }
 
@@ -107,6 +132,7 @@ export class CartService {
     clearCoupon() {
         this.couponCode = null;
         this.discount = 0;
+        this.couponMeta = null;
         this.save();
     }
 
@@ -115,7 +141,7 @@ export class CartService {
      * @returns {number} Delivery charge
      */
     getDeliveryCharge() {
-        return this.getSubtotal() >= MIN_ORDER_AMOUNT ? 0 : DELIVERY_CHARGE;
+        return this.getSubtotal() >= this.getMinimumOrder() ? 0 : Number(this.config.deliveryCharge || 0);
     }
 
     /**
@@ -123,7 +149,7 @@ export class CartService {
      * @returns {number} Total amount
      */
     getTotal() {
-        return this.getSubtotal() + this.getDeliveryCharge();
+        return Math.max(0, this.getSubtotal() - this.getDiscount() + this.getDeliveryCharge());
     }
 
     /**
@@ -139,7 +165,7 @@ export class CartService {
      * @returns {number} Minimum order amount
      */
     getMinimumOrder() {
-        return MIN_ORDER_AMOUNT;
+        return Number(this.config.minOrderAmount || 0);
     }
 
     /**
@@ -225,6 +251,9 @@ export class CartService {
      */
     clear() {
         this.items = [];
+        this.couponCode = null;
+        this.discount = 0;
+        this.couponMeta = null;
         this.save();
     }
 
@@ -242,9 +271,12 @@ export class CartService {
      * @returns {string} Formatted WhatsApp message
      */
     generateWhatsAppMessage(customerDetails) {
-        const { name, phone, address } = customerDetails;
+        const { name, phone, address, orderId } = customerDetails;
         
         let message = `*🛒 Abhishek Dairy & General Store - New Order*\n\n`;
+        if (orderId) {
+            message += `*Order ID:* ${this.escapeText(orderId)}\n\n`;
+        }
         message += `*👤 Customer Details:*\n`;
         message += `Name: ${this.escapeText(name)}\n`;
         message += `Phone: ${this.escapeText(phone)}\n`;
@@ -260,14 +292,18 @@ export class CartService {
         });
 
         const subtotal = this.getSubtotal();
+        const discount = this.getDiscount();
         const delivery = this.getDeliveryCharge();
         const total = this.getTotal();
 
         message += `━━━━━━━━━━━━━━━━━━━━━━\n`;
         message += `*💰 Bill Summary:*\n`;
         message += `Subtotal: ₹${subtotal}\n`;
+        if (discount > 0) {
+            message += `Discount${this.couponCode ? ` (${this.escapeText(this.couponCode)})` : ''}: -₹${discount}\n`;
+        }
         if (delivery > 0) {
-            message += `Delivery: ₹${delivery} (Free above ₹${MIN_ORDER_AMOUNT})\n`;
+            message += `Delivery: ₹${delivery} (Free above ₹${this.getMinimumOrder()})\n`;
         } else {
             message += `Delivery: FREE\n`;
         }
@@ -314,6 +350,7 @@ export class CartService {
         const payload = {
             customerName: customerDetails.name,
             customerPhone: customerDetails.phone,
+            customerEmail: customerDetails.email || null,
             items: this.items.map(item => ({
                 id: item.id,
                 productId: item.productId,
@@ -321,6 +358,8 @@ export class CartService {
                 price: typeof item.price === 'number' ? item.price : parseFloat(String(item.price).replace('₹', '')) || 0,
                 quantity: item.quantity
             })),
+            subtotalAmount: this.getSubtotal(),
+            shippingCharge: this.getDeliveryCharge(),
             totalAmount: this.getTotal(),
             deliveryAddress: customerDetails.address
         };
@@ -329,6 +368,24 @@ export class CartService {
             payload.discountAmount = this.discount;
         }
         return payload;
+    }
+
+    subscribe(callback) {
+        if (typeof callback !== 'function') return () => {};
+        this.listeners.add(callback);
+        return () => {
+            this.listeners.delete(callback);
+        };
+    }
+
+    notify() {
+        this.listeners.forEach((callback) => {
+            try {
+                callback(this);
+            } catch (error) {
+                console.error('[Cart] Listener error:', error);
+            }
+        });
     }
 }
 

@@ -1,51 +1,55 @@
-// init.js
-// main entry module for the application, imports other modules and starts the app
-
 import { AppState } from './appState.js';
-import { UIManager, AppUI } from './uiManager.js';
-import { cart } from './services/cart.js';
+import { initHomePageController } from './homePageController.js';
+import { UIManager } from './uiManager.js';
 import { productApi } from './services/api.js';
-// productCard is heavy; load lazily when products render
+import { cart } from './services/cart.js';
+
 let productActions;
-import { updateAuthUI, ensureAuthenticated } from './authHelpers.js';
-// authHelpers.js will export functions previously in main.js
-
-// helper for debounced handlers, can also import from uiManager if exported
-
 let appUI;
 
-// Keep legacy global access working for modules/components that still use window.
 window.AppState = AppState;
 
-// dynamically load productCard module when needed
+function setActiveCategoryButton(category) {
+    const normalizedCategory = String(category || 'all').toLowerCase();
+    const filterButtons = document.querySelectorAll('.filter-btn');
+
+    filterButtons.forEach((button) => {
+        const buttonCategory = String(button.dataset.category || '').toLowerCase();
+        const isActive = buttonCategory === normalizedCategory;
+
+        button.classList.remove('bg-blue-600', 'bg-gray-200', 'text-gray-700');
+        button.classList.toggle('active', isActive);
+        button.classList.toggle('bg-emerald-600', isActive);
+        button.classList.toggle('text-white', isActive);
+        button.classList.toggle('bg-white', !isActive);
+        button.classList.toggle('text-slate-600', !isActive);
+    });
+}
+
+function syncClearSearchVisibility(searchTerm = '') {
+    const clearBtn = document.getElementById('clearSearch');
+    if (!clearBtn) return;
+    clearBtn.classList.toggle('hidden', String(searchTerm).trim() === '');
+}
+
 async function loadProductComponents() {
     if (!productActions) {
         const mod = await import('./components/productCard.js');
         productActions = mod.productActions;
-        // attach to global for older code
         window.productActions = productActions;
     }
 }
 
-function normalizeProductsResponse(resp) {
-    if (Array.isArray(resp)) return resp;
-    if (resp && Array.isArray(resp.data)) return resp.data;
+function normalizeProductsResponse(response) {
+    if (Array.isArray(response)) return response;
+    if (response && Array.isArray(response.data)) return response.data;
     return [];
-}
-
-async function loadProductsFromLocalFile() {
-    const response = await fetch('/products.json', { cache: 'no-store' });
-    if (!response.ok) {
-        throw new Error(`Local products fetch failed: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return normalizeProductsResponse(data);
 }
 
 function areProductsEqual(listA, listB) {
     if (!Array.isArray(listA) || !Array.isArray(listB)) return false;
     if (listA.length !== listB.length) return false;
+
     try {
         return JSON.stringify(listA) === JSON.stringify(listB);
     } catch (_) {
@@ -53,34 +57,28 @@ function areProductsEqual(listA, listB) {
     }
 }
 
-async function fetchProductsWithFallback() {
-    let products = [];
-
-    try {
-        const resp = await productApi.getAll();
-        products = normalizeProductsResponse(resp);
-    } catch (apiError) {
-        console.warn('[Products] API load failed, trying local products.json fallback:', apiError);
-    }
-
-    if (!Array.isArray(products) || products.length === 0) {
-        products = await loadProductsFromLocalFile();
-    }
-
-    return products;
+async function fetchProducts() {
+    const response = await productApi.getAll();
+    return normalizeProductsResponse(response);
 }
 
-// search / filter handlers - exported for use in other modules
 export function handleCategoryChange(category) {
     AppState.currentCategory = category;
     AppState.filterProducts();
-    appUI.displayProducts(AppState.filteredProducts);
+    setActiveCategoryButton(category);
+    appUI?.displayProducts(AppState.filteredProducts);
+
+    const productsSection = document.getElementById('products');
+    if (productsSection) {
+        productsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 }
 
 export function handleSearchChange(searchTerm) {
     AppState.currentSearch = searchTerm;
     AppState.filterProducts();
-    appUI.displayProducts(AppState.filteredProducts);
+    syncClearSearchVisibility(searchTerm);
+    appUI?.displayProducts(AppState.filteredProducts);
 }
 
 async function loadProducts() {
@@ -100,22 +98,25 @@ async function loadProducts() {
             appUI.displayProducts(AppState.filteredProducts);
         }
 
-        const products = await fetchProductsWithFallback();
-
+        const products = await fetchProducts();
         AppState.products = products;
-        AppState.filteredProducts = [...AppState.products];
-        if (AppState.products.length > 0) {
-            AppState.setCachedProducts(AppState.products);
-        }
+        AppState.filteredProducts = [...products];
         AppState.isInitialized = true;
+
+        if (products.length > 0) {
+            AppState.setCachedProducts(products);
+        }
+
         appUI.hideLoading();
         await loadProductComponents();
-        if (!areProductsEqual(cached, AppState.products)) {
-            appUI.displayProducts(AppState.products);
+
+        if (!areProductsEqual(cached, products)) {
+            appUI.displayProducts(products);
         }
     } catch (error) {
         console.error('[Products] Error loading:', error);
         appUI.hideLoading();
+
         if (Array.isArray(cached) && cached.length > 0) {
             console.warn('[Products] Refresh failed, keeping cached products');
             appUI.displayProducts(cached);
@@ -127,60 +128,51 @@ async function loadProducts() {
     }
 }
 
-function initEventListeners() {
-    // mobile menu toggle
-    const menuBtn = document.getElementById('menuToggle');
-    if (menuBtn) {
-        menuBtn.addEventListener('click', () => {
-            const mobileMenu = document.getElementById('mobileMenu');
-            if (mobileMenu) {
-                mobileMenu.classList.toggle('hidden');
-            }
-        });
-    }
-    
-    // search input listener
+function initBrowseEventListeners() {
     const searchInput = document.getElementById('searchProduct');
     if (searchInput) {
         let searchTimeout;
-        searchInput.addEventListener('input', (e) => {
+        searchInput.addEventListener('input', (event) => {
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(() => {
-                handleSearchChange(e.target.value);
-            }, 300);
+                handleSearchChange(event.target.value);
+            }, 180);
         });
     }
-    
-    // category filter listeners
+
+    const clearSearchBtn = document.getElementById('clearSearch');
+    if (clearSearchBtn && searchInput) {
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            handleSearchChange('');
+            searchInput.focus();
+        });
+    }
+    syncClearSearchVisibility(searchInput?.value || '');
+
     const filterButtons = document.querySelectorAll('.filter-btn');
-    if (filterButtons) {
-        filterButtons.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const category = e.target.dataset.category;
-                if (category) {
-                    handleCategoryChange(category);
-                    // Update active state
-                    filterButtons.forEach(b => b.classList.remove('active'));
-                    e.target.classList.add('active');
-                }
-            });
+    filterButtons.forEach((button) => {
+        button.addEventListener('click', (event) => {
+            const category = event.currentTarget?.dataset?.category;
+            if (category) {
+                handleCategoryChange(category);
+            }
         });
-    }
+    });
 }
 
-// initialize application
 async function initApp() {
-    console.log('🚀 Initializing Abhishek Dairy Store (module version)...');
-    const isAuthenticated = await ensureAuthenticated({ redirectIfMissing: true });
-    if (!isAuthenticated) return;
-
     appUI = new UIManager();
     window.AppUI = appUI;
-    await updateAuthUI();
+    window.cart = cart;
+
     cart.load();
-    initEventListeners();
+    initBrowseEventListeners();
+    setActiveCategoryButton(AppState.currentCategory || 'all');
+    await initHomePageController();
     await loadProducts();
-    console.log('✅ Application initialized');
+
+    console.log('Abhishek Dairy homepage initialized.');
 }
 
 if (document.readyState === 'loading') {
@@ -189,7 +181,6 @@ if (document.readyState === 'loading') {
     initApp();
 }
 
-// expose global utilities that other legacy code might expect
 window.handleCategoryChange = handleCategoryChange;
 window.filterByCategory = handleCategoryChange;
 window.handleSearchChange = handleSearchChange;

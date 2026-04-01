@@ -1,10 +1,7 @@
 // uiManager.js
 // Handles DOM updates and user interactions
 
-import { ProductCardRenderer, ProductActions } from './components/productCard.js';
-import { AppState } from './appState.js';
-import { cart } from './services/cart.js';
-import { productApi } from './services/api.js';
+import { ProductCardRenderer } from './components/productCard.js';
 
 export class UIManager {
     constructor() {
@@ -78,7 +75,9 @@ export class UIManager {
                 if (ProductCardRenderer && ProductCardRenderer.createCard) {
                     try {
                         div.innerHTML = ProductCardRenderer.createCard(p, index);
-                        fragment.appendChild(div.firstElementChild);
+                        if (div.firstElementChild) {
+                            fragment.appendChild(div.firstElementChild);
+                        }
                     } catch (err) {
                         console.error('[ProductCard] Error rendering:', err, p);
                     }
@@ -97,12 +96,25 @@ export class UIManager {
     }
 
     showNotification(msg, type = 'info') {
-        // simple toast
+        let container = document.getElementById('uiToastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'uiToastContainer';
+            container.className = 'fixed bottom-4 right-4 z-[1200] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3';
+            document.body.appendChild(container);
+        }
+
+        const tone = type === 'error'
+            ? 'border-rose-200 bg-rose-50 text-rose-700'
+            : type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-sky-200 bg-white text-slate-700';
+
         const el = document.createElement('div');
-        el.className = `fixed bottom-4 right-4 px-4 py-2 rounded shadow-lg text-white bg-${type === 'error' ? 'red' : type === 'success' ? 'green' : 'blue'}-600`;
+        el.className = `rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg ${tone}`;
         el.textContent = msg;
-        document.body.appendChild(el);
-        setTimeout(() => el.remove(), 3000);
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 2800);
     }
 
     debounce(fn, delay) {

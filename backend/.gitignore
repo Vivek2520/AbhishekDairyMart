@@ -1,0 +1,31 @@
+# Backend .gitignore
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment
+.env
+.env.local
+!.env.example
+
+# Logs
+logs/
+*.log
+
+# Runtime
+tmp/
+temp/
+pids/
+*.pid
+
+# IDE/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Coverage/Build
+coverage/
+dist/
+.nyc_output/
+

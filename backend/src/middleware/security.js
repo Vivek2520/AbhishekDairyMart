@@ -13,6 +13,22 @@ const xssClean = require('xss-clean');
 const mongoSanitize = require('express-mongo-sanitize');
 const { config } = require('../config');
 
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((url) => String(url || '').trim().replace(/\/+$/, ''))
+    .filter((url) => /^https?:\/\//i.test(url));
+
+const connectSources = Array.from(new Set([
+    "'self'",
+    'https://cdnjs.cloudflare.com',
+    'https://cdn.jsdelivr.net',
+    'https://*.netlify.app',
+    'https://*.onrender.com',
+    'http://localhost:*',
+    'http://127.0.0.1:*',
+    ...configuredOrigins
+]));
+
 /**
  * Helmet configuration for security headers
  * Sets various HTTP headers to protect against common web vulnerabilities
@@ -24,10 +40,10 @@ const helmetMiddleware = helmet({
         directives: {
             defaultSrc: ["'self'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://cdnjs.cloudflare.com"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"],
             imgSrc: ["'self'", "data:", "https:", "http:"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
-            connectSrc: ["'self'", "https://cdnjs.cloudflare.com"],
+            connectSrc: connectSources,
             // In production: upgrade-insecure-requests: []
         }
     },
@@ -108,11 +124,17 @@ const loginLimiter = authLimiter;
  */
 const corsMiddleware = cors({
     origin: function(origin, callback) {
-        const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://localhost:5000').split(',')
-            .map(url => url.trim());
-        
-        // Allow requests with no origin (like mobile apps or curl requests)
-        if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+        const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://localhost:5000,https://*.netlify.app')
+            .split(',')
+            .map(url => url.trim())
+            .filter(Boolean);
+
+        const isLocalhostOrigin = !!origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+        const isExplicitlyAllowed = !!origin && allowedOrigins.includes(origin);
+        const isWildcardNetlify = !!origin && allowedOrigins.includes('https://*.netlify.app') && /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin);
+
+        // Allow requests with no origin (curl/apps), localhost any port (dev), explicit origins, and wildcard netlify.
+        if (!origin || isLocalhostOrigin || isExplicitlyAllowed || isWildcardNetlify) {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'));

@@ -69,6 +69,14 @@ router.post('/request-email-otp', asyncHandler(userController.requestEmailOtp));
 router.post('/verify-email-otp', asyncHandler(userController.verifyEmailOtp));
 
 /**
+ * @route POST /api/users/check-email
+ * @description Check if email exists before OTP (duplicate prevention)
+ * @access Public
+ */
+router.post('/check-email', asyncHandler(userController.checkEmailDuplicate));
+
+
+/**
  * @route POST /api/users/forgot-password
  * @description Request password reset
  * @access Public
