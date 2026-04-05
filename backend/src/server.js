@@ -8,8 +8,7 @@
 
 const path = require('path');
 require('dotenv').config({
-  path: path.resolve(__dirname, '../.env'),
-  override: true
+  path: path.resolve(__dirname, '../.env')
 });
 
 const express = require('express');
@@ -41,7 +40,6 @@ const orderRoutes = require('./routes/orderRoutes');
 const couponRoutes = require('./routes/couponRoutes');
 const storeRoutes = require('./routes/storeRoutes');
 const userRoutes = require('./routes/userRoutes');
-const otpRoutes = require('./routes/otpRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -74,6 +72,7 @@ app.use(morgan('combined'));
 // Rate limiting
 app.use('/api', apiLimiter);
 
+app.use('/api/users/login', loginLimiter);
 app.use('/api/admin/auth/login', loginLimiter);
 
 // ============================================
@@ -103,7 +102,6 @@ app.use('/api/orders', orderRoutes);        // Orders
 app.use('/api/coupons', couponRoutes);      // Coupons
 app.use('/api/store', storeRoutes);         // Public store settings
 app.use('/api/users', userRoutes);          // Customer auth/profile
-app.use('/api/otp', otpRoutes);             // OTP APIs
 
 // ============================================
  // FRONTEND PAGE ROUTES
@@ -286,7 +284,7 @@ const startServer = async () => {
             console.log('   GET    /api/admin/users         - Get all users (admin)');
             console.log('   GET    /api/admin/dashboard/stats - Dashboard stats');
             console.log('');
-            console.log("Server running on port 5000");
+            console.log(`Server running on port ${PORT}`);
         });
     } catch (error) {
         console.error('\n❌ Failed to start server:');

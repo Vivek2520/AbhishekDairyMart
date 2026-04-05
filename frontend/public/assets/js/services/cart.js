@@ -157,7 +157,7 @@ export class CartService {
      * @returns {boolean} True if minimum order is met
      */
     meetsMinimumOrder() {
-        return this.getSubtotal() >= MIN_ORDER_AMOUNT;
+        return this.getSubtotal() >= this.getMinimumOrder();
     }
 
     /**

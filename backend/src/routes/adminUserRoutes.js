@@ -12,6 +12,7 @@ const db = require('../config/db');
 const { authenticateAdmin, generateToken } = require('../middleware/auth');
 const jsonDataService = require('../services/jsonDataService');
 const { readSettings, writeSettings } = require('../services/settingsStore');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 const {
     listCoupons,
     saveCoupon,
@@ -63,24 +64,6 @@ const isAdminRole = (role) => {
     return normalizedRole === 'admin' || normalizedRole === 'super_admin';
 };
 
-const isDbUnavailable = (error) => {
-    const message = String(error?.message || '').toLowerCase();
-    const code = String(error?.code || '').toLowerCase();
-
-    return (
-        code === 'etimedout' ||
-        code === 'econnrefused' ||
-        code === 'ehostunreach' ||
-        code === 'enotfound' ||
-        code === 'er_no_such_table' ||
-        message.includes('timeout') ||
-        message.includes('connection') ||
-        message.includes('pool is closed') ||
-        message.includes('too many connections') ||
-        message.includes("doesn't exist")
-    );
-};
-
 async function ensureJsonAdminStoresReady() {
     if (!jsonAdminStoresReadyPromise) {
         jsonAdminStoresReadyPromise = Promise.all([
@@ -101,7 +84,7 @@ async function ensureJsonAdminStoresReady() {
 }
 
 async function withAdminFallback(primaryAction, fallbackAction) {
-    if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    if (!(await ensureDatabaseAvailability(db))) {
         await ensureJsonAdminStoresReady();
         return fallbackAction();
     }
@@ -287,6 +270,84 @@ async function updateJsonAdminLastLogin(admin) {
     }
 }
 
+async function runShadowWrite(label, writer) {
+    try {
+        return await writer();
+    } catch (error) {
+        console.warn(`[Admin] Shadow sync skipped for ${label}: ${error.message}`);
+        return null;
+    }
+}
+
+async function upsertJsonUserShadow(userRecord = {}, options = {}) {
+    await ensureJsonAdminStoresReady();
+
+    const { allowCreate = true } = options;
+    const desiredId = String(userRecord?.id ?? '').trim();
+    const normalizedEmail = String(userRecord?.email || '').trim().toLowerCase();
+    const existing = jsonUsersDB.findOneWhere((entry) => {
+        const matchesId = desiredId && String(entry?.id ?? '') === desiredId;
+        const matchesEmail = normalizedEmail && String(entry?.email || '').trim().toLowerCase() === normalizedEmail;
+        return matchesId || matchesEmail;
+    });
+
+    const nextRecord = {
+        ...(existing || {}),
+        ...userRecord,
+        ...(desiredId ? { id: userRecord.id } : {}),
+        ...(normalizedEmail ? { email: normalizedEmail } : {}),
+        ...(userRecord.username !== undefined
+            ? { username: String(userRecord.username || '').trim() || normalizedEmail.split('@')[0] || '' }
+            : existing?.username
+                ? {}
+                : normalizedEmail
+                    ? { username: normalizedEmail.split('@')[0] || '' }
+                    : {}),
+        ...(userRecord.role !== undefined ? { role: userRecord.role || 'user' } : existing?.role ? {} : { role: 'user' }),
+        ...(userRecord.is_active !== undefined ? { is_active: normalizeBoolean(userRecord.is_active) } : existing ? {} : { is_active: true }),
+        ...(userRecord.is_email_verified !== undefined ? { is_email_verified: normalizeBoolean(userRecord.is_email_verified) } : {}),
+        created_at: userRecord.created_at || userRecord.createdAt || existing?.created_at || existing?.createdAt || new Date().toISOString(),
+        updated_at: userRecord.updated_at || userRecord.updatedAt || new Date().toISOString()
+    };
+
+    if (existing) {
+        return jsonUsersDB.update(existing.id, nextRecord);
+    }
+
+    if (!allowCreate) {
+        return null;
+    }
+
+    const created = await jsonUsersDB.create(nextRecord);
+    const needsIdentityFix = (
+        (desiredId && String(created?.id ?? '') !== desiredId) ||
+        created?.created_at !== nextRecord.created_at ||
+        created?.updated_at !== nextRecord.updated_at
+    );
+
+    if (!needsIdentityFix) {
+        return created;
+    }
+
+    return jsonUsersDB.update(created.id, nextRecord);
+}
+
+async function removeJsonUserShadow(userIdentifier) {
+    await ensureJsonAdminStoresReady();
+    const normalizedIdentifier = String(userIdentifier || '').trim().toLowerCase();
+    const existing = jsonUsersDB.findOneWhere((entry) =>
+        String(entry?.id ?? '').trim().toLowerCase() === normalizedIdentifier
+        || String(entry?.email || '').trim().toLowerCase() === normalizedIdentifier
+    );
+
+    if (!existing) {
+        return false;
+    }
+
+    await jsonUsersDB.delete(existing.id);
+    return true;
+}
+
 // ============================================
 // ADMIN AUTH ROUTES
 // ============================================
@@ -305,7 +366,7 @@ router.post('/auth/login', [
         let admin = null;
         let source = 'database';
 
-        if (typeof db.isDatabaseAvailable === 'function' && db.isDatabaseAvailable()) {
+        if (await ensureDatabaseAvailability(db)) {
             try {
                 const [users] = await db.execute(
                     `SELECT id, name, email, password, role, is_active
@@ -619,6 +680,7 @@ router.post('/users', authenticateAdmin, [
         const payload = await withAdminFallback(async () => {
             const { name, email, phone, password, role = 'user' } = req.body;
             const normalizedEmail = String(email || '').trim().toLowerCase();
+            const timestamp = new Date().toISOString();
 
             const [existing] = await db.execute('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
             if (existing.length > 0) {
@@ -636,6 +698,21 @@ router.post('/users', authenticateAdmin, [
                 'INSERT INTO users (name, email, phone, password, role, is_email_verified) VALUES (?, ?, ?, ?, ?, ?)',
                 [name, normalizedEmail, phone || null, hashedPassword, role, true]
             );
+
+            await runShadowWrite('admin user create', () => upsertJsonUserShadow({
+                id: result.insertId,
+                name,
+                email: normalizedEmail,
+                username: normalizedEmail.split('@')[0] || '',
+                phone: phone || null,
+                password: hashedPassword,
+                role,
+                is_active: true,
+                is_email_verified: true,
+                last_login: null,
+                created_at: timestamp,
+                updated_at: timestamp
+            }));
 
             return {
                 status: 201,
@@ -721,8 +798,9 @@ router.put('/users/:id', authenticateAdmin, [
         const payload = await withAdminFallback(async () => {
             const userId = parseInt(req.params.id, 10);
             const { name, email, phone, is_active } = req.body;
+            const timestamp = new Date().toISOString();
 
-            const [existing] = await db.execute('SELECT id FROM users WHERE id = ?', [userId]);
+            const [existing] = await db.execute('SELECT id, email, username, role, is_email_verified, created_at FROM users WHERE id = ?', [userId]);
             if (existing.length === 0) {
                 return {
                     status: 404,
@@ -759,6 +837,19 @@ router.put('/users/:id', authenticateAdmin, [
                 WHERE id = ?`,
                 [name || null, email ? String(email).trim().toLowerCase() : null, phone || null, is_active !== undefined ? is_active : null, userId]
             );
+
+            await runShadowWrite('admin user update', () => upsertJsonUserShadow({
+                id: userId,
+                email: email ? String(email).trim().toLowerCase() : existing[0].email,
+                username: existing[0].username,
+                role: existing[0].role || 'user',
+                is_email_verified: existing[0].is_email_verified,
+                created_at: existing[0].created_at,
+                ...(name !== undefined ? { name } : {}),
+                ...(phone !== undefined ? { phone: phone || null } : {}),
+                ...(is_active !== undefined ? { is_active } : {}),
+                updated_at: timestamp
+            }, { allowCreate: false }));
 
             return {
                 status: 200,
@@ -847,6 +938,7 @@ router.delete('/users/:id', authenticateAdmin, async (req, res) => {
 
             if (action === 'delete') {
                 await db.execute('DELETE FROM users WHERE id = ?', [userId]);
+                await runShadowWrite('admin user delete', () => removeJsonUserShadow(String(userId)));
                 return {
                     status: 200,
                     body: {
@@ -869,6 +961,11 @@ router.delete('/users/:id', authenticateAdmin, async (req, res) => {
 
             const newStatus = user[0].is_active ? false : true;
             await db.execute('UPDATE users SET is_active = ? WHERE id = ?', [newStatus, userId]);
+            await runShadowWrite('admin user status', () => upsertJsonUserShadow({
+                id: userId,
+                is_active: newStatus,
+                updated_at: new Date().toISOString()
+            }, { allowCreate: false }));
 
             return {
                 status: 200,
@@ -1190,6 +1287,11 @@ router.put('/settings', authenticateAdmin, [
                     upsertSetting(key, input[field])
                 )
             );
+
+            await runShadowWrite('store settings', async () => {
+                const currentSettings = await readSettings();
+                await writeSettings(mergeSettingsPayload(currentSettings, input));
+            });
 
             const [settingsRows] = await db.execute('SELECT setting_key, setting_value FROM settings');
             return {

@@ -1,14 +1,32 @@
 [
   {
+    "id": 129,
+    "product_id": "PRD1775282952951",
+    "productId": "PRD1775282952951",
+    "name": "Codex Admin Product Updated 1775282952",
+    "description": "Admin smoke test",
+    "category_id": "1",
+    "price": 199.99,
+    "discount": 4,
+    "stock": 17,
+    "unit": "piece",
+    "image": "",
+    "status": "inactive",
+    "created_at": "2026-04-04T06:09:12.968Z",
+    "updated_at": "2026-04-04T06:09:13.088Z"
+  },
+  {
     "id": 1,
     "name": "Amul Gold Milk 1L",
     "price": 79,
     "mrp": 80,
     "category": "dairy",
     "image": "image/Amule Gold 1l.png",
-    "stock": "In Stock",
+    "stock": 991,
     "description": "Fresh Amul Cow Milk",
-    "productId": "PRD000001"
+    "productId": "PRD000001",
+    "stock_sold": 8,
+    "updated_at": "2026-04-03T18:54:19.121Z"
   },
   {
     "id": 2,
@@ -17,9 +35,11 @@
     "mrp": 17,
     "category": "dairy",
     "image": "image/Amul Taaza Homogenised Toned Milk.jpeg",
-    "stock": "In Stock",
+    "stock": 986,
     "description": "Amul Taaza Toned Milk",
-    "productId": "PRD000002"
+    "productId": "PRD000002",
+    "stock_sold": 13,
+    "updated_at": "2026-04-03T18:54:19.124Z"
   },
   {
     "id": 3,
@@ -28,9 +48,11 @@
     "mrp": 150,
     "category": "dairy",
     "image": "image/Amul Butter (500g).png",
-    "stock": "In Stock",
+    "stock": 995,
     "description": "Pure Amul Butter Unsalted",
-    "productId": "PRD000003"
+    "productId": "PRD000003",
+    "stock_sold": 4,
+    "updated_at": "2026-04-03T18:54:19.128Z"
   },
   {
     "id": 4,
@@ -39,9 +61,11 @@
     "mrp": 99,
     "category": "dairy",
     "image": "image/Amul Pasteurised Butter 200g.png",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Amul Pasteurised Butter",
-    "productId": "PRD000004"
+    "productId": "PRD000004",
+    "stock_sold": 1,
+    "updated_at": "2026-04-03T18:54:19.136Z"
   },
   {
     "id": 5,
@@ -61,9 +85,11 @@
     "mrp": 320,
     "category": "dairy",
     "image": "image/Amul Cow Ghee Tetra Pak 500ml.png",
-    "stock": "In Stock",
+    "stock": 996,
     "description": "Amul Cow Ghee",
-    "productId": "PRD000006"
+    "productId": "PRD000006",
+    "stock_sold": 3,
+    "updated_at": "2026-04-03T18:53:13.290Z"
   },
   {
     "id": 7,
@@ -149,9 +175,11 @@
     "mrp": 125,
     "category": "dairy",
     "image": "image/Amul Mithai Mate Sweetened Condensed Milk 400ml.png",
-    "stock": "In Stock",
+    "stock": 993,
     "description": "Sweetened Condensed Milk",
-    "productId": "PRD000014"
+    "productId": "PRD000014",
+    "stock_sold": 6,
+    "updated_at": "2026-04-03T18:53:13.294Z"
   },
   {
     "id": 15,
@@ -765,9 +793,11 @@
     "mrp": 350,
     "category": "sweets",
     "image": "https://placehold.co/150?text=Gulab+Jamun",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Soft and syrupy Indian dumplings",
-    "productId": "PRD000070"
+    "productId": "PRD000070",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:16:41.639Z"
   },
   {
     "id": 71,
@@ -776,9 +806,11 @@
     "mrp": 230,
     "category": "sweets",
     "image": "https://placehold.co/150?text=Soan+Papdi",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Flaky and melt-in-mouth sweet",
-    "productId": "PRD000071"
+    "productId": "PRD000071",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:16:41.644Z"
   },
   {
     "id": 72,
@@ -809,9 +841,11 @@
     "mrp": 120,
     "category": "sweets",
     "image": "https://placehold.co/150?text=Dry+Petha",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Candied pumpkin delicacy",
-    "productId": "PRD000074"
+    "productId": "PRD000074",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:16:41.648Z"
   },
   {
     "id": 75,
@@ -908,9 +942,11 @@
     "mrp": 85,
     "category": "ready-to-eat",
     "image": "https://placehold.co/150?text=Punjabi+Chole",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Spicy chickpea curry",
-    "productId": "PRD000083"
+    "productId": "PRD000083",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T09:03:21.644Z"
   },
   {
     "id": 84,
@@ -919,9 +955,11 @@
     "mrp": 85,
     "category": "ready-to-eat",
     "image": "https://placehold.co/150?text=Rajma",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Red kidney bean curry",
-    "productId": "PRD000084"
+    "productId": "PRD000084",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T09:03:21.653Z"
   },
   {
     "id": 85,
@@ -930,9 +968,11 @@
     "mrp": 70,
     "category": "ready-to-eat",
     "image": "https://placehold.co/150?text=Basmati+Rice",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Aromatic basmati rice",
-    "productId": "PRD000085"
+    "productId": "PRD000085",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T09:03:21.658Z"
   },
   {
     "id": 86,
@@ -952,9 +992,11 @@
     "mrp": 175,
     "category": "bakery",
     "image": "https://placehold.co/150?text=Milk+Kaju+Cookies",
-    "stock": "In Stock",
+    "stock": 997,
     "description": "Milk and cashew cookies",
-    "productId": "PRD000087"
+    "productId": "PRD000087",
+    "stock_sold": 2,
+    "updated_at": "2026-04-04T09:03:21.661Z"
   },
   {
     "id": 88,
@@ -963,9 +1005,11 @@
     "mrp": 135,
     "category": "bakery",
     "image": "https://placehold.co/150?text=Jeera+Cookies",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Cumin-flavored savory cookies",
-    "productId": "PRD000088"
+    "productId": "PRD000088",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T09:03:21.669Z"
   },
   {
     "id": 89,
@@ -1073,9 +1117,11 @@
     "mrp": 950,
     "category": "gift packs",
     "image": "https://placehold.co/150?text=Royal+Gift+Pack",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Premium dry fruits and sweets",
-    "productId": "PRD000098"
+    "productId": "PRD000098",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:25:41.713Z"
   },
   {
     "id": 99,
@@ -1084,9 +1130,11 @@
     "mrp": 300,
     "category": "meal combos",
     "image": "https://placehold.co/150?text=Shahi+Paneer+Combo",
-    "stock": "In Stock",
+    "stock": 997,
     "description": "Shahi paneer with rice and papad",
-    "productId": "PRD000099"
+    "productId": "PRD000099",
+    "stock_sold": 2,
+    "updated_at": "2026-04-04T06:25:41.705Z"
   },
   {
     "id": 100,
@@ -1095,9 +1143,11 @@
     "mrp": 140,
     "category": "heat & eat",
     "image": "https://placehold.co/150?text=Aloo+Samosa",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Crispy potato-filled samosas",
-    "productId": "PRD000100"
+    "productId": "PRD000100",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:25:41.722Z"
   },
   {
     "id": 101,
@@ -1106,9 +1156,11 @@
     "mrp": 5,
     "category": "snacks",
     "image": "https://placehold.co/150?text=Kurkure+Solid+Masti+5",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Classic crunchy masala snack",
-    "productId": "PRD000101"
+    "productId": "PRD000101",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:25:41.726Z"
   },
   {
     "id": 102,
@@ -1128,9 +1180,11 @@
     "mrp": 20,
     "category": "snacks",
     "image": "https://placehold.co/150?text=Kurkure+Solid+Masti+20",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Larger pack of crunchy masala snack",
-    "productId": "PRD000103"
+    "productId": "PRD000103",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:25:41.731Z"
   },
   {
     "id": 104,
@@ -1139,9 +1193,11 @@
     "mrp": 5,
     "category": "snacks",
     "image": "https://placehold.co/150?text=Kurkure+Chatpata+Cheese+5",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Tangy cheese with jalapeno flavor",
-    "productId": "PRD000104"
+    "productId": "PRD000104",
+    "stock_sold": 1,
+    "updated_at": "2026-04-04T06:25:41.734Z"
   },
   {
     "id": 105,
@@ -1271,9 +1327,11 @@
     "mrp": 5,
     "category": "snacks",
     "image": "https://placehold.co/150?text=Kurkure+Naughty+Tomato+5",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Tangy and sweet tomato flavored snack",
-    "productId": "PRD000116"
+    "productId": "PRD000116",
+    "stock_sold": 1,
+    "updated_at": "2026-04-03T18:52:30.060Z"
   },
   {
     "id": 117,
@@ -1282,9 +1340,11 @@
     "mrp": 10,
     "category": "snacks",
     "image": "https://placehold.co/150?text=Kurkure+Naughty+Tomato+10",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Zesty tomato taste in every bite",
-    "productId": "PRD000117"
+    "productId": "PRD000117",
+    "stock_sold": 1,
+    "updated_at": "2026-04-03T18:52:30.069Z"
   },
   {
     "id": 118,
@@ -1293,9 +1353,11 @@
     "mrp": 20,
     "category": "snacks",
     "image": "https://placehold.co/150?text=Kurkure+Naughty+Tomato+20",
-    "stock": "In Stock",
+    "stock": 998,
     "description": "Perfect balance of tangy and sweet tomato flavor",
-    "productId": "PRD000118"
+    "productId": "PRD000118",
+    "stock_sold": 1,
+    "updated_at": "2026-04-03T18:52:30.073Z"
   },
   {
     "id": 119,

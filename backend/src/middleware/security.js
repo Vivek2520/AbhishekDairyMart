@@ -29,6 +29,14 @@ const connectSources = Array.from(new Set([
     ...configuredOrigins
 ]));
 
+function buildRateLimitPayload(message) {
+    return {
+        success: false,
+        message,
+        timestamp: new Date().toISOString()
+    };
+}
+
 /**
  * Helmet configuration for security headers
  * Sets various HTTP headers to protect against common web vulnerabilities
@@ -67,11 +75,7 @@ const helmetMiddleware = helmet({
 const rateLimiter = rateLimit({
     windowMs: config.api.rateLimitWindowMs,
     max: config.api.rateLimitMax,
-    message: {
-        success: false,
-        error: 'Too many requests from this IP, please try again later.',
-        timestamp: new Date().toISOString()
-    },
+    message: buildRateLimitPayload('Too many requests from this IP, please try again later.'),
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => req.path === '/api/health' || req.path === '/health',
@@ -89,11 +93,7 @@ const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 5, // Only 5 attempts per window
     skipSuccessfulRequests: true,
-    message: {
-        success: false,
-        error: 'Too many login attempts, please try again later.',
-        timestamp: new Date().toISOString()
-    }
+    message: buildRateLimitPayload('Too many login attempts, please try again later.')
 });
 
 /**
@@ -103,11 +103,7 @@ const authLimiter = rateLimit({
 const orderLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
     max: 3, // Only 3 orders per minute
-    message: {
-        success: false,
-        error: 'Too many orders placed, please try again later.',
-        timestamp: new Date().toISOString()
-    }
+    message: buildRateLimitPayload('Too many orders placed, please try again later.')
 });
 
 const compressionMiddleware = compression();
@@ -129,12 +125,14 @@ const corsMiddleware = cors({
             .map(url => url.trim())
             .filter(Boolean);
 
+        const isFilePreviewOrigin = origin === 'null';
         const isLocalhostOrigin = !!origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
         const isExplicitlyAllowed = !!origin && allowedOrigins.includes(origin);
         const isWildcardNetlify = !!origin && allowedOrigins.includes('https://*.netlify.app') && /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin);
 
-        // Allow requests with no origin (curl/apps), localhost any port (dev), explicit origins, and wildcard netlify.
-        if (!origin || isLocalhostOrigin || isExplicitlyAllowed || isWildcardNetlify) {
+        // Allow requests with no origin (curl/apps), file-preview origin, localhost any port (dev),
+        // explicit origins, and wildcard netlify.
+        if (!origin || isFilePreviewOrigin || isLocalhostOrigin || isExplicitlyAllowed || isWildcardNetlify) {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'));

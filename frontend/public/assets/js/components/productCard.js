@@ -98,7 +98,7 @@ class ProductCardRenderer {
                          alt="${name}" 
                          class="h-full w-full object-cover transition duration-500 group-hover:scale-105" 
                          loading="lazy" 
-                         onerror="this.src='https://placehold.co/300x300?text=Product'">
+                         onerror="this.src='/assets/images/placeholder-product.svg'">
                     <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/40 to-transparent"></div>
                     <div class="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-600 shadow-sm">
                         ${category}

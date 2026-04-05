@@ -5,15 +5,42 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Buy dairy products online in your area">
-    <title>Abhishek Dairy Mart – Profile</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="application-name" content="Abhishek Dairy">
+    <meta name="theme-color" content="#0f766e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Abhishek Dairy">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png">
+    <title>Abhishek Dairy & General Store - Profile</title>
+    <link rel="stylesheet" href="/assets/css/fonts.css">
+    <link rel="stylesheet" href="/assets/css/tailwind.css">
+    <style>
+        body {
+            -webkit-text-size-adjust: 100%;
+        }
+
+        @supports (padding: max(0px)) {
+            body {
+                padding-left: max(0px, env(safe-area-inset-left));
+                padding-right: max(0px, env(safe-area-inset-right));
+                padding-bottom: max(0px, env(safe-area-inset-bottom));
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="assets/css/customer-mobile.css">
 </head>
 
 <body data-page="profile" class="min-h-screen bg-slate-100">
-    <header class="bg-white shadow-sm">
+    <header class="sticky top-0 z-20 bg-white/95 shadow-sm backdrop-blur">
         <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
             <h1 class="text-xl font-bold text-slate-800">My Profile Dashboard</h1>
             <div class="flex items-center gap-3">
+                <button type="button" data-install-app hidden
+                    class="inline-flex items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100">
+                    Install App
+                </button>
                 <a href="/" class="text-blue-600 hover:underline">Back to Store</a>
                 <button id="logoutBtn"
                     class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 rounded-lg">Logout</button>
@@ -50,6 +77,8 @@
         </section>
     </main>
 
+    <script src="assets/js/appConfig.js"></script>
+    <script defer src="assets/js/mobileApp.js"></script>
     <script defer src="assets/js/runtimeConfig.js"></script>
     <script type="module" src="assets/js/authPages.js"></script>
 </body>

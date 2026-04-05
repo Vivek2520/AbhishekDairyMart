@@ -10,6 +10,7 @@ const { body, validationResult } = require('express-validator');
 const db = require('../config/db');
 const { authenticateAdmin } = require('../middleware/auth');
 const jsonDataService = require('../services/jsonDataService');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 
 const router = express.Router();
 const jsonProductsDB = jsonDataService.products;
@@ -44,22 +45,6 @@ const formatPublicProduct = (product) => {
     };
 };
 
-const isDbUnavailable = (error) => {
-    const message = String(error?.message || '').toLowerCase();
-    const code = String(error?.code || '').toLowerCase();
-
-    return (
-        code === 'etimedout' ||
-        code === 'econnrefused' ||
-        code === 'ehostunreach' ||
-        code === 'enotfound' ||
-        message.includes('timeout') ||
-        message.includes('connection') ||
-        message.includes('pool is closed') ||
-        message.includes('too many connections')
-    );
-};
-
 const buildStockLabel = (value) => {
     if (typeof value === 'string' && value.trim()) {
         return value;
@@ -84,8 +69,65 @@ async function ensureJsonCatalogReady() {
     await jsonCatalogReadyPromise;
 }
 
+async function runShadowWrite(label, writer) {
+    try {
+        return await writer();
+    } catch (error) {
+        console.warn(`[Products] Shadow sync skipped for ${label}: ${error.message}`);
+        return null;
+    }
+}
+
+async function upsertJsonProductShadow(productRecord = {}) {
+    await ensureJsonCatalogReady();
+
+    const desiredId = Number(productRecord?.id);
+    const productKey = String(productRecord?.product_id || productRecord?.productId || '').trim();
+    const existing = jsonProductsDB.findOneWhere((entry) => {
+        const matchesId = Number.isInteger(desiredId) && desiredId > 0 && Number(entry?.id) === desiredId;
+        const matchesProductId = productKey && String(entry?.productId || entry?.product_id || '').trim() === productKey;
+        return matchesId || matchesProductId;
+    });
+
+    const nextRecord = {
+        ...(existing || {}),
+        ...productRecord,
+        ...(Number.isInteger(desiredId) && desiredId > 0 ? { id: desiredId } : {}),
+        ...(productKey ? { productId: productKey, product_id: productKey } : {}),
+        created_at: productRecord.created_at || productRecord.createdAt || existing?.created_at || existing?.createdAt || new Date().toISOString(),
+        updated_at: productRecord.updated_at || productRecord.updatedAt || new Date().toISOString()
+    };
+
+    if (existing) {
+        return jsonProductsDB.update(existing.id, nextRecord);
+    }
+
+    const created = await jsonProductsDB.create(nextRecord);
+    const needsIdentityFix = (
+        (Number.isInteger(desiredId) && desiredId > 0 && Number(created?.id) !== desiredId) ||
+        created?.created_at !== nextRecord.created_at ||
+        created?.updated_at !== nextRecord.updated_at
+    );
+
+    if (!needsIdentityFix) {
+        return created;
+    }
+
+    return jsonProductsDB.update(created.id, nextRecord);
+}
+
+async function removeJsonProductShadow(productIdentifier) {
+    const existing = await findStoredJsonProduct(productIdentifier);
+    if (!existing) {
+        return false;
+    }
+
+    await jsonProductsDB.delete(existing.id);
+    return true;
+}
+
 async function withProductFallback(primaryAction, fallbackAction) {
-    if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    if (!(await ensureDatabaseAvailability(db))) {
         return fallbackAction();
     }
 
@@ -558,12 +600,30 @@ router.post('/', authenticateAdmin, [
         const payload = await withProductFallback(async () => {
             const { name, description, category_id, price, discount = 0, stock = 0, unit = 'piece', image, status = 'active' } = req.body;
             const productId = 'PRD' + Date.now();
+            const createdAt = new Date().toISOString();
 
             const [result] = await db.execute(
                 `INSERT INTO products (product_id, name, description, category_id, price, discount, stock, unit, image, status)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [productId, name, description || '', category_id || null, price, discount, stock, unit, image || '', status]
             );
+
+            await runShadowWrite('product create', () => upsertJsonProductShadow({
+                id: result.insertId,
+                product_id: productId,
+                productId,
+                name,
+                description: description || '',
+                category_id: category_id || null,
+                price: Number(price || 0),
+                discount: Number(discount || 0),
+                stock: Number(stock || 0),
+                unit,
+                image: image || '',
+                status,
+                created_at: createdAt,
+                updated_at: createdAt
+            }));
 
             return {
                 status: 201,
@@ -625,7 +685,7 @@ router.put('/:id', authenticateAdmin, [
             const productId = req.params.id;
             const { name, description, category_id, price, discount, stock, unit, image, status } = req.body;
 
-            const [existing] = await db.execute('SELECT id FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
+            const [existing] = await db.execute('SELECT id, product_id FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
             if (existing.length === 0) {
                 return {
                     status: 404,
@@ -650,6 +710,21 @@ router.put('/:id', authenticateAdmin, [
                 WHERE id = ? OR product_id = ?`,
                 [name || null, description || null, category_id || null, price || null, discount || null, stock || null, unit || null, image || null, status || null, productId, productId]
             );
+
+            await runShadowWrite('product update', () => upsertJsonProductShadow({
+                id: existing[0].id,
+                product_id: existing[0].product_id || productId,
+                ...(name !== undefined ? { name } : {}),
+                ...(description !== undefined ? { description: description || '' } : {}),
+                ...(category_id !== undefined ? { category_id: category_id || null } : {}),
+                ...(price !== undefined ? { price: Number(price || 0) } : {}),
+                ...(discount !== undefined ? { discount: Number(discount || 0) } : {}),
+                ...(stock !== undefined ? { stock: Number(stock || 0) } : {}),
+                ...(unit !== undefined ? { unit } : {}),
+                ...(image !== undefined ? { image: image || '' } : {}),
+                ...(status !== undefined ? { status } : {}),
+                updated_at: new Date().toISOString()
+            }));
 
             return {
                 status: 200,
@@ -712,7 +787,7 @@ router.delete('/:id', authenticateAdmin, async (req, res) => {
     try {
         const payload = await withProductFallback(async () => {
             const productId = req.params.id;
-            const [existing] = await db.execute('SELECT id FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
+            const [existing] = await db.execute('SELECT id, product_id FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
 
             if (existing.length === 0) {
                 return {
@@ -725,6 +800,7 @@ router.delete('/:id', authenticateAdmin, async (req, res) => {
             }
 
             await db.execute('DELETE FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
+            await runShadowWrite('product delete', () => removeJsonProductShadow(existing[0].product_id || productId));
             return {
                 status: 200,
                 body: {
@@ -777,7 +853,7 @@ router.put('/:id/stock', authenticateAdmin, [
             const productId = req.params.id;
             const { adjustment, reason } = req.body;
 
-            const [products] = await db.execute('SELECT id, stock FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
+            const [products] = await db.execute('SELECT id, product_id, stock FROM products WHERE id = ? OR product_id = ?', [productId, productId]);
             if (products.length === 0) {
                 return {
                     status: 404,
@@ -797,6 +873,13 @@ router.put('/:id/stock', authenticateAdmin, [
                  VALUES (?, ?, ?, ?, ?, ?)`,
                 [products[0].id, adjustment, previousStock, newStock, reason, req.admin.id]
             );
+
+            await runShadowWrite('product stock', () => upsertJsonProductShadow({
+                id: products[0].id,
+                product_id: products[0].product_id || productId,
+                stock: newStock,
+                updated_at: new Date().toISOString()
+            }));
 
             return {
                 status: 200,

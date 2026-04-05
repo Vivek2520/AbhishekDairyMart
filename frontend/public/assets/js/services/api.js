@@ -6,7 +6,7 @@
  */
 
 const API_BASE_URL = '/api';
-const DEFAULT_REMOTE_API_BASE = 'https://api-abhishekdairymart.onrender.com/api';
+const FALLBACK_REMOTE_API_BASE = 'https://api-abhishekdairymart.onrender.com/api';
 const AUTH_SESSION_KEY = 'auth_session';
 const CSRF_TOKEN_KEY = 'csrf_token';
 
@@ -19,9 +19,42 @@ function getRuntimeApiBase() {
     return normalizeBaseUrl(window.API_BASE_URL || '');
 }
 
+function getDefaultRemoteApiBase() {
+    if (typeof window === 'undefined') {
+        return FALLBACK_REMOTE_API_BASE;
+    }
+
+    return normalizeBaseUrl(
+        window.appRuntimeConfig?.defaultRemoteApiBase
+        || window.APP_CONFIG?.apiBaseUrl
+        || FALLBACK_REMOTE_API_BASE
+    ) || FALLBACK_REMOTE_API_BASE;
+}
+
+function isNativeAppRuntimeFallback() {
+    if (typeof window === 'undefined') return false;
+
+    const locationInfo = window.location || {};
+    const protocol = String(locationInfo.protocol || '').toLowerCase();
+    const hostname = String(locationInfo.hostname || '').toLowerCase();
+    const port = String(locationInfo.port || '').trim();
+
+    return protocol === 'file:'
+        || !!window.Capacitor
+        || ((protocol === 'http:' || protocol === 'https:') && hostname === 'localhost' && !port);
+}
+
 function buildApiBaseCandidates(defaultBaseUrl = API_BASE_URL) {
     if (typeof window === 'undefined') {
         return [normalizeBaseUrl(defaultBaseUrl)];
+    }
+
+    const runtimeCandidateBuilder = window.appRuntimeConfig?.buildApiBaseCandidates;
+    if (typeof runtimeCandidateBuilder === 'function') {
+        const runtimeCandidates = runtimeCandidateBuilder(defaultBaseUrl);
+        if (Array.isArray(runtimeCandidates) && runtimeCandidates.length) {
+            return runtimeCandidates.map((candidate) => normalizeBaseUrl(candidate)).filter(Boolean);
+        }
     }
 
     const candidates = [];
@@ -38,25 +71,18 @@ function buildApiBaseCandidates(defaultBaseUrl = API_BASE_URL) {
         return candidates;
     }
 
-    const { protocol, hostname, port } = window.location;
+    const { hostname } = window.location;
+    const defaultRemoteApiBase = getDefaultRemoteApiBase();
 
-    if (protocol === 'file:') {
-        add('http://localhost:5000/api');
-        add('http://127.0.0.1:5000/api');
+    if (isNativeAppRuntimeFallback()) {
+        add(defaultRemoteApiBase);
         return candidates;
     }
 
     add(defaultBaseUrl);
 
-    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(hostname);
-    if (isLocalHost && port && port !== '5000' && protocol !== 'https:') {
-        add(`http://${hostname}:5000/api`);
-        add('http://localhost:5000/api');
-        add('http://127.0.0.1:5000/api');
-    }
-
     if (/\.netlify\.app$/i.test(hostname)) {
-        add(DEFAULT_REMOTE_API_BASE);
+        add(defaultRemoteApiBase);
     }
 
     return candidates;
@@ -119,6 +145,7 @@ class ApiService {
         const authToken = getStoredAuthToken();
         const csrfToken = getStoredCsrfToken();
         const baseCandidates = buildApiBaseCandidates(this.baseUrl);
+        const { suppressErrorLog = false, ...fetchOptions } = options;
         let lastError = null;
 
         for (const baseUrl of baseCandidates) {
@@ -127,14 +154,14 @@ class ApiService {
 
             try {
                 const response = await fetch(buildRequestUrl(baseUrl, endpoint), {
-                    ...options,
+                    ...fetchOptions,
                     signal: controller.signal,
                     credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
                         ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
                         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
-                        ...options.headers
+                        ...fetchOptions.headers
                     }
                 });
 
@@ -159,6 +186,7 @@ class ApiService {
 
                 if (!response.ok) {
                     const errorMessage = payload?.message
+                        || payload?.error
                         || (response.status === 405
                             ? 'Server error: Method not allowed'
                             : response.status === 404
@@ -200,7 +228,9 @@ class ApiService {
                     displayMessage = 'Server error: Invalid response format';
                 }
 
-                console.error('[API Error]:', error);
+                if (!suppressErrorLog) {
+                    console.error('[API Error]:', error);
+                }
                 throw new Error(displayMessage);
             }
         }
@@ -212,14 +242,16 @@ class ApiService {
             displayMessage = 'Network error: Unable to connect to server';
         }
 
-        console.error('[API Error]:', lastError);
+        if (!suppressErrorLog) {
+            console.error('[API Error]:', lastError);
+        }
         throw new Error(displayMessage);
     }
 
-    async get(endpoint, params = {}) {
+    async get(endpoint, params = {}, requestOptions = {}) {
         const queryString = new URLSearchParams(params).toString();
         const url = `${endpoint}${queryString ? `?${queryString}` : ''}`;
-        return this.request(url, { method: 'GET' });
+        return this.request(url, { method: 'GET', ...requestOptions });
     }
 
     async post(endpoint, data) {
@@ -281,7 +313,7 @@ const userApi = {
     verifyEmailOtp: async (payload) => api.post('/users/verify-email-otp', payload),
     forgotPassword: async (email) => api.post('/users/forgot-password', { email }),
     resetPassword: async (payload) => api.post('/users/reset-password', payload),
-    validateToken: async () => api.get('/users/validate'),
+    validateToken: async (requestOptions = {}) => api.get('/users/validate', {}, requestOptions),
     getProfile: async () => api.get('/users/profile'),
     updateProfile: async (profileData) => api.put('/users/profile', profileData),
     changePassword: async (passwordData) => api.put('/users/password', passwordData),
@@ -311,7 +343,7 @@ class AuthManager {
 
     async init() {
         try {
-            const result = await userApi.validateToken();
+            const result = await userApi.validateToken({ suppressErrorLog: true });
             if (result.success) {
                 this.currentUser = result.data;
                 this.isAuthenticated = true;

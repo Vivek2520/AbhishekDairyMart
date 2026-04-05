@@ -34,7 +34,6 @@ function buildApiBaseCandidates(defaultBaseUrl = API_BASE_URL) {
     const explicit = getRuntimeApiBase();
     if (explicit) {
         add(explicit);
-        return candidates;
     }
 
     const { protocol, hostname, port } = window.location;
@@ -56,6 +55,10 @@ function buildApiBaseCandidates(defaultBaseUrl = API_BASE_URL) {
 
     if (/\.netlify\.app$/i.test(hostname)) {
         add(DEFAULT_REMOTE_API_BASE);
+    }
+
+    if (!candidates.length) {
+        add(defaultBaseUrl);
     }
 
     return candidates;
@@ -120,6 +123,8 @@ const state = {
 
 let toastTimer = null;
 let hasInitialized = false;
+let loginButtonDefaultMarkup = '';
+const memorySessionStore = new Map();
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -131,6 +136,79 @@ const compactNumberFormatter = new Intl.NumberFormat('en-IN');
 
 function byId(id) {
     return document.getElementById(id);
+}
+
+function getAvailableStorages() {
+    if (typeof window === 'undefined') return [];
+
+    const storages = [];
+    const addStorage = (storage) => {
+        if (storage && !storages.includes(storage)) {
+            storages.push(storage);
+        }
+    };
+
+    try {
+        addStorage(window.localStorage);
+    } catch (_) {
+        // Browser storage may be blocked in file previews or privacy modes.
+    }
+
+    try {
+        addStorage(window.sessionStorage);
+    } catch (_) {
+        // Ignore storage access errors and fall back to in-memory state.
+    }
+
+    return storages;
+}
+
+function readSessionValue(key) {
+    for (const storage of getAvailableStorages()) {
+        try {
+            const value = storage.getItem(key);
+            if (value != null) {
+                return value;
+            }
+        } catch (_) {
+            // Continue to the next storage option.
+        }
+    }
+
+    return memorySessionStore.has(key) ? memorySessionStore.get(key) : null;
+}
+
+function writeSessionValue(key, value) {
+    if (value == null) {
+        removeSessionValue(key);
+        return false;
+    }
+
+    memorySessionStore.set(key, value);
+
+    let persisted = false;
+    for (const storage of getAvailableStorages()) {
+        try {
+            storage.setItem(key, value);
+            persisted = true;
+        } catch (_) {
+            // Ignore storage write failures and keep the in-memory fallback.
+        }
+    }
+
+    return persisted;
+}
+
+function removeSessionValue(key) {
+    memorySessionStore.delete(key);
+
+    for (const storage of getAvailableStorages()) {
+        try {
+            storage.removeItem(key);
+        } catch (_) {
+            // Ignore storage removal failures.
+        }
+    }
 }
 
 function escapeHtml(value) {
@@ -351,7 +429,7 @@ function getOrdersMarkup() {
                         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Fulfillment</p>
                         <h2 class="mt-1 text-2xl font-semibold text-slate-900">Orders</h2>
                     </div>
-                    <div class="flex flex-wrap gap-3">
+                    <div class="page-toolbar flex flex-wrap gap-3">
                         <div class="relative">
                             <input id="orderSearch" type="text" placeholder="Search orders or customers"
                                 class="soft-input rounded-2xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
@@ -399,7 +477,7 @@ function getProductsMarkup() {
                         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Catalog</p>
                         <h2 class="mt-1 text-2xl font-semibold text-slate-900">Products</h2>
                     </div>
-                    <div class="flex flex-wrap gap-3">
+                    <div class="page-toolbar flex flex-wrap gap-3">
                         <div class="relative">
                             <input id="productSearch" type="text" placeholder="Search products"
                                 class="soft-input rounded-2xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
@@ -449,7 +527,7 @@ function getUsersMarkup() {
                         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Customers</p>
                         <h2 class="mt-1 text-2xl font-semibold text-slate-900">Users</h2>
                     </div>
-                    <div class="flex flex-wrap gap-3">
+                    <div class="page-toolbar flex flex-wrap gap-3">
                         <div class="relative">
                             <input id="userSearch" type="text" placeholder="Search users"
                                 class="soft-input rounded-2xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
@@ -755,6 +833,7 @@ async function requestJson(url, options = {}) {
 
             if (!response.ok) {
                 const message = payload?.message
+                    || payload?.error
                     || (response.status === 404
                         ? 'Resource not found'
                         : response.status === 401
@@ -824,6 +903,22 @@ function showToast(message, type = 'success') {
     }, 3200);
 }
 
+function setFormSubmitState(form, isLoading, loadingLabel = 'Saving...') {
+    if (!form) return;
+
+    form.querySelectorAll('button[type="submit"]').forEach((button) => {
+        if (!button.dataset.defaultMarkup) {
+            button.dataset.defaultMarkup = button.innerHTML;
+        }
+
+        button.disabled = Boolean(isLoading);
+        button.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+        button.innerHTML = isLoading
+            ? `<i class="fa-solid fa-spinner fa-spin"></i><span>${loadingLabel}</span>`
+            : button.dataset.defaultMarkup;
+    });
+}
+
 function setLoginMessage(message = '', type = 'error') {
     const messageEl = byId('adminLoginMessage');
     if (!messageEl) return;
@@ -842,6 +937,21 @@ function setLoginMessage(message = '', type = 'error') {
     messageEl.className = `rounded-2xl border px-4 py-3 text-sm font-medium ${tone}`;
 }
 
+function setLoginButtonState(isLoading) {
+    const button = byId('adminLoginBtn');
+    if (!button) return;
+
+    if (!loginButtonDefaultMarkup) {
+        loginButtonDefaultMarkup = button.innerHTML;
+    }
+
+    button.disabled = Boolean(isLoading);
+    button.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+    button.innerHTML = isLoading
+        ? '<i class="fa-solid fa-spinner fa-spin"></i><span>Signing in...</span>'
+        : loginButtonDefaultMarkup;
+}
+
 function showModal(title, content) {
     byId('modalTitle').textContent = title;
     byId('modalBody').innerHTML = content;
@@ -853,16 +963,16 @@ function closeModal() {
 }
 
 function clearStoredSession() {
-    localStorage.removeItem(STORAGE_KEYS.token);
-    localStorage.removeItem(STORAGE_KEYS.user);
-    localStorage.removeItem(STORAGE_KEYS.refresh);
+    removeSessionValue(STORAGE_KEYS.token);
+    removeSessionValue(STORAGE_KEYS.user);
+    removeSessionValue(STORAGE_KEYS.refresh);
 }
 
 function storeSession(token, admin) {
     state.token = token || '';
     state.admin = admin || null;
-    localStorage.setItem(STORAGE_KEYS.token, state.token);
-    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(state.admin || {}));
+    writeSessionValue(STORAGE_KEYS.token, state.token);
+    writeSessionValue(STORAGE_KEYS.user, JSON.stringify(state.admin || {}));
 }
 
 function setAdminIdentity() {
@@ -1233,13 +1343,13 @@ function renderDashboard() {
     byId('recentOrdersTable').innerHTML = recentOrders.length
         ? recentOrders.map((order) => `
             <tr>
-                <td class="px-5 py-4 font-semibold text-slate-900">${escapeHtml(order.orderId)}</td>
-                <td class="px-5 py-4 text-slate-600">${escapeHtml(order.customerName)}</td>
-                <td class="px-5 py-4 text-slate-600">${formatNumber(order.items.length)} items</td>
-                <td class="px-5 py-4 font-semibold text-slate-900">${formatCurrency(order.total)}</td>
-                <td class="px-5 py-4"><span class="badge ${badgeClassForStatus(order.status)}">${escapeHtml(capitalize(order.status))}</span></td>
-                <td class="px-5 py-4 text-slate-600">${formatDate(order.createdAt)}</td>
-                <td class="px-5 py-4 text-right">
+                <td data-label="Order" class="px-5 py-4 font-semibold text-slate-900">${escapeHtml(order.orderId)}</td>
+                <td data-label="Customer" class="px-5 py-4 text-slate-600">${escapeHtml(order.customerName)}</td>
+                <td data-label="Items" class="px-5 py-4 text-slate-600">${formatNumber(order.items.length)} items</td>
+                <td data-label="Total" class="px-5 py-4 font-semibold text-slate-900">${formatCurrency(order.total)}</td>
+                <td data-label="Status" class="px-5 py-4"><span class="badge ${badgeClassForStatus(order.status)}">${escapeHtml(capitalize(order.status))}</span></td>
+                <td data-label="Placed" class="px-5 py-4 text-slate-600">${formatDate(order.createdAt)}</td>
+                <td data-label="Action" class="px-5 py-4 text-right">
                     <button data-action="view-order" data-id="${escapeHtml(order.orderId)}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700">View</button>
                 </td>
             </tr>
@@ -1269,7 +1379,7 @@ function renderProducts() {
     byId('productsTable').innerHTML = filtered.length
         ? filtered.map((product) => `
             <tr>
-                <td class="px-5 py-4">
+                <td data-label="Product" class="px-5 py-4">
                     <div class="flex items-center gap-3">
                         <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                             <i class="fa-solid fa-box"></i>
@@ -1280,11 +1390,11 @@ function renderProducts() {
                         </div>
                     </div>
                 </td>
-                <td class="px-5 py-4 text-slate-600">${escapeHtml(product.category)}</td>
-                <td class="px-5 py-4 font-semibold text-slate-900">${formatCurrency(product.price)}</td>
-                <td class="px-5 py-4 ${product.stock <= 10 ? 'font-semibold text-rose-600' : 'text-slate-600'}">${formatNumber(product.stock)}</td>
-                <td class="px-5 py-4"><span class="badge ${badgeClassForStatus(product.status)}">${escapeHtml(capitalize(product.status))}</span></td>
-                <td class="px-5 py-4 text-right">
+                <td data-label="Category" class="px-5 py-4 text-slate-600">${escapeHtml(product.category)}</td>
+                <td data-label="Price" class="px-5 py-4 font-semibold text-slate-900">${formatCurrency(product.price)}</td>
+                <td data-label="Stock" class="px-5 py-4 ${product.stock <= 10 ? 'font-semibold text-rose-600' : 'text-slate-600'}">${formatNumber(product.stock)}</td>
+                <td data-label="Status" class="px-5 py-4"><span class="badge ${badgeClassForStatus(product.status)}">${escapeHtml(capitalize(product.status))}</span></td>
+                <td data-label="Action" class="px-5 py-4 text-right">
                     <div class="inline-flex flex-wrap justify-end gap-2">
                         <button data-action="view-product" data-id="${product.id}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700">View</button>
                         <button data-action="edit-product" data-id="${product.id}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-indigo-600 transition hover:border-indigo-200 hover:text-indigo-700">Edit</button>
@@ -1322,24 +1432,24 @@ function renderOrders() {
     byId('ordersTable').innerHTML = filtered.length
         ? filtered.map((order) => `
             <tr>
-                <td class="px-5 py-4">
+                <td data-label="Order" class="px-5 py-4">
                     <p class="font-semibold text-slate-900">${escapeHtml(order.orderId)}</p>
                     <p class="text-xs text-slate-400">${escapeHtml(capitalize(order.paymentMethod))}</p>
                 </td>
-                <td class="px-5 py-4">
+                <td data-label="Customer" class="px-5 py-4">
                     <p class="font-medium text-slate-800">${escapeHtml(order.customerName)}</p>
                     <p class="text-xs text-slate-400">${escapeHtml(order.customerPhone)}</p>
                 </td>
-                <td class="px-5 py-4 text-slate-600">${formatNumber(order.items.length)} items</td>
-                <td class="px-5 py-4 font-semibold text-slate-900">${formatCurrency(order.total)}</td>
-                <td class="px-5 py-4"><span class="badge ${badgeClassForStatus(order.paymentStatus)}">${escapeHtml(capitalize(order.paymentStatus))}</span></td>
-                <td class="px-5 py-4">
+                <td data-label="Items" class="px-5 py-4 text-slate-600">${formatNumber(order.items.length)} items</td>
+                <td data-label="Total" class="px-5 py-4 font-semibold text-slate-900">${formatCurrency(order.total)}</td>
+                <td data-label="Payment" class="px-5 py-4"><span class="badge ${badgeClassForStatus(order.paymentStatus)}">${escapeHtml(capitalize(order.paymentStatus))}</span></td>
+                <td data-label="Status" class="px-5 py-4">
                     <select data-order-status="${escapeHtml(order.orderId)}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
                         ${ORDER_STATUSES.map((status) => `<option value="${status}" ${order.status === status ? 'selected' : ''}>${capitalize(status)}</option>`).join('')}
                     </select>
                 </td>
-                <td class="px-5 py-4 text-slate-600">${formatDate(order.createdAt)}</td>
-                <td class="px-5 py-4 text-right">
+                <td data-label="Placed" class="px-5 py-4 text-slate-600">${formatDate(order.createdAt)}</td>
+                <td data-label="Action" class="px-5 py-4 text-right">
                     <button data-action="view-order" data-id="${escapeHtml(order.orderId)}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700">View</button>
                 </td>
             </tr>
@@ -1364,7 +1474,7 @@ function renderUsers() {
     byId('usersTable').innerHTML = filtered.length
         ? filtered.map((user) => `
             <tr>
-                <td class="px-5 py-4">
+                <td data-label="User" class="px-5 py-4">
                     <div class="flex items-center gap-3">
                         <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-sm font-semibold text-white">${escapeHtml(user.name.charAt(0).toUpperCase())}</div>
                         <div>
@@ -1373,12 +1483,12 @@ function renderUsers() {
                         </div>
                     </div>
                 </td>
-                <td class="px-5 py-4 text-slate-600">${escapeHtml(user.email)}</td>
-                <td class="px-5 py-4 text-slate-600">${escapeHtml(user.phone || '-')}</td>
-                <td class="px-5 py-4 text-slate-600">${formatNumber(user.totalOrders)}</td>
-                <td class="px-5 py-4 text-slate-600">${formatDate(user.createdAt)}</td>
-                <td class="px-5 py-4"><span class="badge ${badgeClassForStatus(user.status)}">${escapeHtml(capitalize(user.status))}</span></td>
-                <td class="px-5 py-4 text-right">
+                <td data-label="Email" class="px-5 py-4 text-slate-600">${escapeHtml(user.email)}</td>
+                <td data-label="Phone" class="px-5 py-4 text-slate-600">${escapeHtml(user.phone || '-')}</td>
+                <td data-label="Orders" class="px-5 py-4 text-slate-600">${formatNumber(user.totalOrders)}</td>
+                <td data-label="Joined" class="px-5 py-4 text-slate-600">${formatDate(user.createdAt)}</td>
+                <td data-label="Status" class="px-5 py-4"><span class="badge ${badgeClassForStatus(user.status)}">${escapeHtml(capitalize(user.status))}</span></td>
+                <td data-label="Action" class="px-5 py-4 text-right">
                     <div class="inline-flex gap-2">
                         <button data-action="view-user" data-id="${user.id}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700">View</button>
                         <button data-action="toggle-user" data-id="${user.id}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold ${user.status === 'active' ? 'text-rose-600 hover:border-rose-200' : 'text-emerald-600 hover:border-emerald-200'}">
@@ -1420,14 +1530,14 @@ function renderCoupons() {
     byId('couponsTable').innerHTML = state.coupons.length
         ? state.coupons.map((coupon) => `
             <tr>
-                <td class="px-5 py-4 font-semibold text-slate-900">${escapeHtml(coupon.code)}</td>
-                <td class="px-5 py-4 text-slate-600">${escapeHtml(capitalize(coupon.type))}</td>
-                <td class="px-5 py-4 font-semibold text-slate-900">${coupon.type === 'percentage' ? `${formatNumber(coupon.value)}%` : formatCurrency(coupon.value)}</td>
-                <td class="px-5 py-4 text-slate-600">${formatCurrency(coupon.minOrder)}</td>
-                <td class="px-5 py-4 text-slate-600">${coupon.usageLimit ? `${formatNumber(coupon.usageCount)} / ${formatNumber(coupon.usageLimit)}` : formatNumber(coupon.usageCount)}</td>
-                <td class="px-5 py-4 text-slate-600">${formatDate(coupon.expiry)}</td>
-                <td class="px-5 py-4"><span class="badge ${coupon.isActive ? 'badge-success' : 'badge-neutral'}">${coupon.isActive ? 'Active' : 'Inactive'}</span></td>
-                <td class="px-5 py-4 text-right">
+                <td data-label="Code" class="px-5 py-4 font-semibold text-slate-900">${escapeHtml(coupon.code)}</td>
+                <td data-label="Type" class="px-5 py-4 text-slate-600">${escapeHtml(capitalize(coupon.type))}</td>
+                <td data-label="Value" class="px-5 py-4 font-semibold text-slate-900">${coupon.type === 'percentage' ? `${formatNumber(coupon.value)}%` : formatCurrency(coupon.value)}</td>
+                <td data-label="Min Order" class="px-5 py-4 text-slate-600">${formatCurrency(coupon.minOrder)}</td>
+                <td data-label="Usage" class="px-5 py-4 text-slate-600">${coupon.usageLimit ? `${formatNumber(coupon.usageCount)} / ${formatNumber(coupon.usageLimit)}` : formatNumber(coupon.usageCount)}</td>
+                <td data-label="Expiry" class="px-5 py-4 text-slate-600">${formatDate(coupon.expiry)}</td>
+                <td data-label="Status" class="px-5 py-4"><span class="badge ${coupon.isActive ? 'badge-success' : 'badge-neutral'}">${coupon.isActive ? 'Active' : 'Inactive'}</span></td>
+                <td data-label="Action" class="px-5 py-4 text-right">
                     <div class="inline-flex flex-wrap justify-end gap-2">
                         <button data-action="edit-coupon" data-id="${coupon.id}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-indigo-600 transition hover:border-indigo-200 hover:text-indigo-700">Edit</button>
                         <button data-action="toggle-coupon" data-id="${coupon.id}" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold ${coupon.isActive ? 'text-rose-600 hover:border-rose-200' : 'text-emerald-600 hover:border-emerald-200'}">
@@ -1871,7 +1981,7 @@ function navigateTo(page) {
     }
 
     state.currentPage = page;
-    document.querySelectorAll('.sidebar-item').forEach((item) => {
+    document.querySelectorAll('.sidebar-item, .admin-mobile-nav__item').forEach((item) => {
         item.classList.toggle('active', item.dataset.page === page);
     });
 
@@ -1884,32 +1994,104 @@ function navigateTo(page) {
     byId('sidebar').classList.remove('open');
     byId('sidebarOverlay').classList.remove('open');
     byId('profileDropdown').classList.remove('open');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 async function refreshAllData(showSpinner = true) {
     if (showSpinner) showLoading(true);
 
     try {
-        const [statsRes, productsRes, ordersRes, usersRes, categoriesRes, couponsRes, settingsRes] = await Promise.all([
-            requestJson(`${ADMIN_API_BASE}/dashboard/stats`),
-            requestJson(`${PRODUCT_API_BASE}/admin/all?limit=250`),
-            requestJson(`${ORDER_API_BASE}/admin/all?limit=250`),
-            requestJson(`${ADMIN_API_BASE}/users?limit=250`),
-            requestJson(`${ADMIN_API_BASE}/categories`),
-            requestJson(`${ADMIN_API_BASE}/coupons`),
-            requestJson(`${ADMIN_API_BASE}/settings`)
-        ]);
+        const sections = [
+            {
+                key: 'metrics',
+                label: 'dashboard stats',
+                request: () => requestJson(`${ADMIN_API_BASE}/dashboard/stats`),
+                apply: (payload) => {
+                    state.metrics = payload.data || {};
+                }
+            },
+            {
+                key: 'products',
+                label: 'products',
+                request: () => requestJson(`${PRODUCT_API_BASE}/admin/all?limit=250`),
+                apply: (payload) => {
+                    state.products = (payload.data || []).map(normalizeProduct);
+                }
+            },
+            {
+                key: 'orders',
+                label: 'orders',
+                request: () => requestJson(`${ORDER_API_BASE}/admin/all?limit=250`),
+                apply: (payload) => {
+                    state.orders = (payload.data || [])
+                        .map(normalizeOrder)
+                        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                }
+            },
+            {
+                key: 'users',
+                label: 'users',
+                request: () => requestJson(`${ADMIN_API_BASE}/users?limit=250`),
+                apply: (payload) => {
+                    state.users = (payload.data || []).map(normalizeUser);
+                }
+            },
+            {
+                key: 'categories',
+                label: 'categories',
+                request: () => requestJson(`${ADMIN_API_BASE}/categories`),
+                apply: (payload) => {
+                    state.categories = (payload.data || []).map(normalizeCategory);
+                }
+            },
+            {
+                key: 'coupons',
+                label: 'coupons',
+                request: () => requestJson(`${ADMIN_API_BASE}/coupons`),
+                apply: (payload) => {
+                    state.coupons = (payload.data || []).map(normalizeCoupon);
+                }
+            },
+            {
+                key: 'settings',
+                label: 'settings',
+                request: () => requestJson(`${ADMIN_API_BASE}/settings`),
+                apply: (payload) => {
+                    state.settings = normalizeSettings(payload.data || {});
+                }
+            }
+        ];
 
-        state.metrics = statsRes.data || {};
-        state.products = (productsRes.data || []).map(normalizeProduct);
-        state.orders = (ordersRes.data || []).map(normalizeOrder).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-        state.users = (usersRes.data || []).map(normalizeUser);
-        state.categories = (categoriesRes.data || []).map(normalizeCategory);
-        state.coupons = (couponsRes.data || []).map(normalizeCoupon);
-        state.settings = normalizeSettings(settingsRes.data || {});
+        const results = await Promise.allSettled(sections.map((section) => section.request()));
+        const failures = [];
+        let successCount = 0;
+
+        results.forEach((result, index) => {
+            const section = sections[index];
+            if (result.status === 'fulfilled') {
+                section.apply(result.value || {});
+                successCount += 1;
+                return;
+            }
+
+            failures.push({
+                key: section.key,
+                label: section.label,
+                message: result.reason?.message || 'Unknown error'
+            });
+            console.warn(`[Admin Dashboard] Failed to refresh ${section.key}:`, result.reason);
+        });
+
+        if (!successCount) {
+            throw new Error(failures[0]?.message || 'Unable to refresh admin dashboard data.');
+        }
+
         state.lastUpdated = new Date().toISOString();
-
         renderAll();
+
+        if (failures.length) {
+            showToast(`Some sections could not be refreshed: ${failures.map((item) => item.label).join(', ')}.`, 'warning');
+        }
     } finally {
         if (showSpinner) showLoading(false);
     }
@@ -1925,8 +2107,11 @@ async function handleAdminLogin(event) {
         return;
     }
 
-    byId('adminLoginBtn').disabled = true;
+    setLoginButtonState(true);
     setLoginMessage('');
+
+    let token = '';
+    let admin = null;
 
     try {
         const result = await requestJson(`${ADMIN_API_BASE}/auth/login`, {
@@ -1935,32 +2120,44 @@ async function handleAdminLogin(event) {
             body: { email, password }
         });
 
-        const token = result?.data?.token || '';
-        const admin = result?.data?.admin || null;
+        token = result?.data?.token || '';
+        admin = result?.data?.admin || null;
         if (!token || !admin) {
             throw new Error('Admin login response was incomplete.');
         }
+    } catch (error) {
+        clearStoredSession();
+        state.token = '';
+        state.admin = null;
+        setAdminIdentity();
+        showAuthGate(error.message || 'Login failed.');
+        setLoginButtonState(false);
+        return;
+    }
 
+    try {
         storeSession(token, admin);
         setAdminIdentity();
         hideAuthGate();
-        await refreshAllData(true);
         navigateTo('dashboard');
+        await refreshAllData(true);
+        setLoginMessage('');
         showToast('Admin login successful.');
     } catch (error) {
-        if (state.token) {
-            showToast(error.message || 'Unable to load dashboard.', 'error');
-        } else {
-            setLoginMessage(error.message || 'Login failed.');
+        if (!state.token) {
+            setLoginMessage(error.message || 'Please sign in again to continue.');
+            return;
         }
+
+        showToast(error.message || 'Signed in, but dashboard data could not be loaded.', 'warning');
     } finally {
-        byId('adminLoginBtn').disabled = false;
+        setLoginButtonState(false);
     }
 }
 
 async function restoreSession() {
-    const storedToken = localStorage.getItem(STORAGE_KEYS.token);
-    const storedUser = localStorage.getItem(STORAGE_KEYS.user);
+    const storedToken = readSessionValue(STORAGE_KEYS.token);
+    const storedUser = readSessionValue(STORAGE_KEYS.user);
 
     if (!storedToken) {
         showAuthGate();
@@ -2047,7 +2244,8 @@ async function handleProductStatusToggle(productId) {
 async function handleProductSave(event) {
     event.preventDefault();
 
-    const formData = new FormData(event.target);
+    const form = event.target;
+    const formData = new FormData(form);
     const existingId = String(formData.get('productId') || '').trim();
     const name = String(formData.get('name') || '').trim();
 
@@ -2056,34 +2254,40 @@ async function handleProductSave(event) {
         return;
     }
 
-    const payload = {
-        name,
-        category_id: String(formData.get('categoryId') || '').trim() || null,
-        description: String(formData.get('description') || '').trim(),
-        price: toNumber(formData.get('price')),
-        discount: toNumber(formData.get('discount')),
-        stock: Math.max(0, Math.round(toNumber(formData.get('stock')))),
-        unit: String(formData.get('unit') || 'piece').trim() || 'piece',
-        image: String(formData.get('image') || '').trim(),
-        status: String(formData.get('status') || 'active').trim() || 'active'
-    };
+    setFormSubmitState(form, true, existingId ? 'Updating product...' : 'Creating product...');
 
-    if (existingId) {
-        await requestJson(`${PRODUCT_API_BASE}/${existingId}`, {
-            method: 'PUT',
-            body: payload
-        });
-        showToast('Product updated successfully.');
-    } else {
-        await requestJson(PRODUCT_API_BASE, {
-            method: 'POST',
-            body: payload
-        });
-        showToast('Product created successfully.');
+    try {
+        const payload = {
+            name,
+            category_id: String(formData.get('categoryId') || '').trim() || null,
+            description: String(formData.get('description') || '').trim(),
+            price: toNumber(formData.get('price')),
+            discount: toNumber(formData.get('discount')),
+            stock: Math.max(0, Math.round(toNumber(formData.get('stock')))),
+            unit: String(formData.get('unit') || 'piece').trim() || 'piece',
+            image: String(formData.get('image') || '').trim(),
+            status: String(formData.get('status') || 'active').trim() || 'active'
+        };
+
+        if (existingId) {
+            await requestJson(`${PRODUCT_API_BASE}/${existingId}`, {
+                method: 'PUT',
+                body: payload
+            });
+            showToast('Product updated successfully.');
+        } else {
+            await requestJson(PRODUCT_API_BASE, {
+                method: 'POST',
+                body: payload
+            });
+            showToast('Product created successfully.');
+        }
+
+        closeModal();
+        await refreshAllData(false);
+    } finally {
+        setFormSubmitState(form, false);
     }
-
-    closeModal();
-    await refreshAllData(false);
 }
 
 async function handleProductDelete(productId) {
@@ -2105,7 +2309,8 @@ async function handleProductDelete(productId) {
 async function handleCouponSave(event) {
     event.preventDefault();
 
-    const formData = new FormData(event.target);
+    const form = event.target;
+    const formData = new FormData(form);
     const existingId = String(formData.get('couponId') || '').trim();
     const code = String(formData.get('code') || '').trim().toUpperCase();
 
@@ -2114,32 +2319,38 @@ async function handleCouponSave(event) {
         return;
     }
 
-    const payload = {
-        code,
-        type: String(formData.get('type') || 'fixed'),
-        value: toNumber(formData.get('value')),
-        minOrder: toNumber(formData.get('minOrder')),
-        usageLimit: String(formData.get('usageLimit') || '').trim() === '' ? null : Math.max(0, Math.round(toNumber(formData.get('usageLimit')))),
-        expiry: String(formData.get('expiry') || '').trim() || null,
-        isActive: formData.get('isActive') === 'on'
-    };
+    setFormSubmitState(form, true, existingId ? 'Updating coupon...' : 'Creating coupon...');
 
-    if (existingId) {
-        await requestJson(`${ADMIN_API_BASE}/coupons/${existingId}`, {
-            method: 'PUT',
-            body: payload
-        });
-        showToast('Coupon updated successfully.');
-    } else {
-        await requestJson(`${ADMIN_API_BASE}/coupons`, {
-            method: 'POST',
-            body: payload
-        });
-        showToast('Coupon created successfully.');
+    try {
+        const payload = {
+            code,
+            type: String(formData.get('type') || 'fixed'),
+            value: toNumber(formData.get('value')),
+            minOrder: toNumber(formData.get('minOrder')),
+            usageLimit: String(formData.get('usageLimit') || '').trim() === '' ? null : Math.max(0, Math.round(toNumber(formData.get('usageLimit')))),
+            expiry: String(formData.get('expiry') || '').trim() || null,
+            isActive: formData.get('isActive') === 'on'
+        };
+
+        if (existingId) {
+            await requestJson(`${ADMIN_API_BASE}/coupons/${existingId}`, {
+                method: 'PUT',
+                body: payload
+            });
+            showToast('Coupon updated successfully.');
+        } else {
+            await requestJson(`${ADMIN_API_BASE}/coupons`, {
+                method: 'POST',
+                body: payload
+            });
+            showToast('Coupon created successfully.');
+        }
+
+        closeModal();
+        await refreshAllData(false);
+    } finally {
+        setFormSubmitState(form, false);
     }
-
-    closeModal();
-    await refreshAllData(false);
 }
 
 async function handleCouponToggle(couponId) {
@@ -2174,28 +2385,36 @@ async function handleCouponDelete(couponId) {
 
 async function handleSettingsSave(event) {
     event.preventDefault();
-    await requestJson(`${ADMIN_API_BASE}/settings`, {
-        method: 'PUT',
-        body: {
-            storeName: byId('storeName').value,
-            storeEmail: byId('storeEmail').value,
-            storePhone: byId('storePhone').value,
-            storeAddress: byId('storeAddress').value,
-            whatsappPhone: byId('whatsappPhone').value,
-            businessHours: byId('businessHours').value,
-            taxRate: toNumber(byId('taxRate').value),
-            shippingCharge: toNumber(byId('shippingCharge').value),
-            freeShippingAbove: toNumber(byId('freeShippingAbove').value),
-            deliveryRadiusKm: toNumber(byId('deliveryRadiusKm').value),
-            stockAlertThreshold: Math.max(0, Math.round(toNumber(byId('stockAlertThreshold').value)))
-        }
-    });
-    showToast('Settings saved.');
-    await refreshAllData(false);
+    const form = event.target;
+    setFormSubmitState(form, true, 'Saving settings...');
+
+    try {
+        await requestJson(`${ADMIN_API_BASE}/settings`, {
+            method: 'PUT',
+            body: {
+                storeName: byId('storeName').value,
+                storeEmail: byId('storeEmail').value,
+                storePhone: byId('storePhone').value,
+                storeAddress: byId('storeAddress').value,
+                whatsappPhone: byId('whatsappPhone').value,
+                businessHours: byId('businessHours').value,
+                taxRate: toNumber(byId('taxRate').value),
+                shippingCharge: toNumber(byId('shippingCharge').value),
+                freeShippingAbove: toNumber(byId('freeShippingAbove').value),
+                deliveryRadiusKm: toNumber(byId('deliveryRadiusKm').value),
+                stockAlertThreshold: Math.max(0, Math.round(toNumber(byId('stockAlertThreshold').value)))
+            }
+        });
+        showToast('Settings saved.');
+        await refreshAllData(false);
+    } finally {
+        setFormSubmitState(form, false);
+    }
 }
 
 async function handleStockAdjustment(event) {
     event.preventDefault();
+    const form = event.target;
 
     const product = findProduct(byId('adjustProduct').value);
     const adjustType = byId('adjustType').value;
@@ -2218,14 +2437,20 @@ async function handleStockAdjustment(event) {
         }
     }
 
-    await requestJson(`${PRODUCT_API_BASE}/${product.id}/stock`, {
-        method: 'PUT',
-        body: { adjustment, reason }
-    });
+    setFormSubmitState(form, true, 'Updating stock...');
 
-    byId('stockAdjustmentForm').reset();
-    showToast('Stock updated successfully.');
-    await refreshAllData(false);
+    try {
+        await requestJson(`${PRODUCT_API_BASE}/${product.id}/stock`, {
+            method: 'PUT',
+            body: { adjustment, reason }
+        });
+
+        byId('stockAdjustmentForm').reset();
+        showToast('Stock updated successfully.');
+        await refreshAllData(false);
+    } finally {
+        setFormSubmitState(form, false);
+    }
 }
 
 function downloadCsv(filename, rows) {
@@ -2391,7 +2616,10 @@ function handleDocumentChange(event) {
 function bindEvents() {
     document.addEventListener('click', handleDocumentClick);
     document.addEventListener('change', handleDocumentChange);
-    byId('adminLoginForm').addEventListener('submit', handleAdminLogin);
+    const loginForm = byId('adminLoginForm');
+    if (loginForm) {
+        loginForm.addEventListener('submit', handleAdminLogin);
+    }
     document.addEventListener('submit', (event) => {
         if (event.target.id === 'productForm') {
             handleProductSave(event).catch((error) => showToast(error.message, 'error'));
@@ -2419,9 +2647,13 @@ function init() {
     hasInitialized = true;
     mountPageShell();
     bindEvents();
+    setLoginButtonState(false);
     setAdminIdentity();
     navigateTo('dashboard');
-    restoreSession();
+    restoreSession().catch((error) => {
+        console.error('Admin session bootstrap failed:', error);
+        showAuthGate('Admin session could not be restored. Please sign in again.');
+    });
 }
 
 if (document.readyState === 'loading') {

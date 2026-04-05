@@ -1,1 +1,15 @@
-[]
+[
+  {
+    "id": 1775282953152,
+    "code": "CODEX1775282952",
+    "type": "fixed",
+    "value": 25,
+    "min_order_amount": 199,
+    "usage_limit": 10,
+    "usage_count": 0,
+    "expiry_date": "2026-12-30T18:30:00.000Z",
+    "is_active": true,
+    "created_at": "2026-04-04T06:09:13.152Z",
+    "updated_at": "2026-04-04T06:09:13.154Z"
+  }
+]

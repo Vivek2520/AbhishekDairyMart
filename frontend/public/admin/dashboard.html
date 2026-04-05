@@ -4,14 +4,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#312e81">
     <title>Admin Dashboard - Abhishek Dairy</title>
+    <script>
+        (function blockAdminInsideApp() {
+            var locationInfo = window.location || {};
+            var protocol = String(locationInfo.protocol || '').toLowerCase();
+            var hostname = String(locationInfo.hostname || '').toLowerCase();
+            var port = String(locationInfo.port || '').trim();
+            var isNativeAppRuntime = protocol === 'file:'
+                || !!window.Capacitor
+                || ((protocol === 'http:' || protocol === 'https:') && hostname === 'localhost' && !port);
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+            if (isNativeAppRuntime) {
+                window.location.replace('/index.html');
+            }
+        })();
+    </script>
+
+    <link rel="stylesheet" href="/assets/css/fonts.css">
+    <link rel="stylesheet" href="/assets/icons/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/assets/css/tailwind.css">
+    <script defer src="/assets/js/vendor/chart.umd.min.js"></script>
 
     <style>
         :root {
@@ -31,6 +45,9 @@
             background:
                 radial-gradient(circle at top right, rgba(79, 70, 229, 0.08), transparent 30%),
                 linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            -webkit-text-size-adjust: 100%;
         }
 
         .sidebar {
@@ -264,6 +281,10 @@
             background: #d97706;
         }
 
+        .admin-mobile-nav {
+            display: none;
+        }
+
         @keyframes spin {
             to {
                 transform: rotate(360deg);
@@ -299,6 +320,162 @@
                 visibility: visible;
             }
         }
+
+        @media (max-width: 767px) {
+            .page-toolbar {
+                width: 100%;
+            }
+
+            .page-toolbar > * {
+                flex: 1 1 100%;
+                width: 100%;
+            }
+
+            .page-toolbar .relative {
+                width: 100%;
+            }
+
+            .table-wrap {
+                overflow: visible;
+            }
+
+            .data-table {
+                min-width: 0;
+            }
+
+            .data-table thead {
+                display: none;
+            }
+
+            .data-table,
+            .data-table tbody,
+            .data-table tr,
+            .data-table td {
+                display: block;
+                width: 100%;
+            }
+
+            .data-table tbody {
+                display: grid;
+                gap: 0.9rem;
+                padding: 0.9rem;
+            }
+
+            .data-table tr {
+                border: 1px solid #e2e8f0;
+                border-radius: 1.35rem;
+                background: #fff;
+                box-shadow: 0 18px 38px -28px rgba(15, 23, 42, 0.22);
+                overflow: hidden;
+            }
+
+            .data-table td {
+                padding: 0.9rem 1rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+
+            .data-table td:last-child {
+                border-bottom: 0;
+            }
+
+            .data-table td::before {
+                content: attr(data-label);
+                display: block;
+                margin-bottom: 0.38rem;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+                color: #94a3b8;
+            }
+
+            .data-table td.text-right {
+                text-align: left;
+            }
+
+            .data-table td.text-right .inline-flex,
+            .data-table td.text-right button,
+            .data-table td.text-right select {
+                width: 100%;
+                justify-content: flex-start;
+            }
+
+            .data-table td.text-right .inline-flex {
+                width: 100%;
+            }
+
+            .modal {
+                align-items: flex-end;
+            }
+
+            .modal-content {
+                width: 100%;
+                max-height: min(92dvh, 46rem);
+                border-radius: 1.5rem 1.5rem 0 0;
+                padding-bottom: max(1rem, env(safe-area-inset-bottom));
+            }
+
+            .toast {
+                right: 1rem;
+                left: 1rem;
+                bottom: calc(5.8rem + env(safe-area-inset-bottom));
+            }
+
+            .admin-mobile-nav {
+                position: fixed;
+                left: 0.75rem;
+                right: 0.75rem;
+                bottom: calc(0.75rem + env(safe-area-inset-bottom));
+                z-index: 65;
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 0.45rem;
+                padding: 0.5rem;
+                border: 1px solid rgba(148, 163, 184, 0.18);
+                border-radius: 1.75rem;
+                background: rgba(15, 23, 42, 0.92);
+                box-shadow: 0 28px 55px -26px rgba(15, 23, 42, 0.58);
+                backdrop-filter: blur(18px);
+            }
+
+            .admin-mobile-nav__item {
+                display: inline-flex;
+                min-height: 64px;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 0.35rem;
+                border-radius: 1.15rem;
+                border: 1px solid transparent;
+                background: transparent;
+                color: rgba(226, 232, 240, 0.82);
+                font-size: 0.72rem;
+                font-weight: 700;
+                text-decoration: none;
+                transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+            }
+
+            .admin-mobile-nav__item.active {
+                border-color: rgba(99, 102, 241, 0.28);
+                background: rgba(255, 255, 255, 0.1);
+                color: #fff;
+            }
+
+            .admin-mobile-nav__icon {
+                font-size: 1rem;
+            }
+
+            body {
+                padding-bottom: calc(5.9rem + env(safe-area-inset-bottom));
+            }
+        }
+
+        @supports (padding: max(0px)) {
+            body {
+                padding-left: max(0px, env(safe-area-inset-left));
+                padding-right: max(0px, env(safe-area-inset-right));
+            }
+        }
     </style>
 </head>
 
@@ -323,24 +500,24 @@
                     </div>
                     <h2 class="text-3xl font-semibold text-slate-900">Admin sign in</h2>
                     <p class="mt-3 text-sm leading-6 text-slate-500">
-                        Enter an admin email and password to unlock the dashboard. For fresh setups, ensure an admin account exists in the database seed or users table.
+                        Enter an admin email and password to unlock the dashboard. Use the configured admin account from the backend environment or seeded admin record.
                     </p>
                 </div>
 
                 <form id="adminLoginForm" class="space-y-4">
                     <div>
                         <label for="adminEmail" class="mb-2 block text-sm font-medium text-slate-700">Admin email</label>
-                        <input id="adminEmail" type="email" autocomplete="username" required
+                        <input id="adminEmail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required
                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
                             placeholder="abhishekdairymart@gmail.com">
                     </div>
                     <div>
                         <label for="adminPassword" class="mb-2 block text-sm font-medium text-slate-700">Password</label>
-                        <input id="adminPassword" type="password" autocomplete="current-password" required
+                        <input id="adminPassword" name="password" type="password" autocomplete="current-password" required
                             class="w-full rounded-2xl border border-slate-200 px-4 py-3 shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
                             placeholder="Enter admin password">
                     </div>
-                    <p id="adminLoginMessage" class="hidden rounded-2xl border px-4 py-3 text-sm font-medium"></p>
+                    <p id="adminLoginMessage" aria-live="polite" class="hidden rounded-2xl border px-4 py-3 text-sm font-medium"></p>
                     <button id="adminLoginBtn" type="submit"
                         class="panel-button inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
                         <i class="fa-solid fa-arrow-right-to-bracket"></i>
@@ -471,20 +648,31 @@
         <div class="loading-spinner"></div>
     </div>
 
-    <script>
-        (function loadAdminScripts() {
-            const isFilePreview = window.location.protocol === 'file:';
-            const runtimeSrc = isFilePreview ? '../assets/js/runtimeConfig.js' : '/assets/js/runtimeConfig.js';
-            const dashboardSrc = isFilePreview ? './dashboard.js' : '/admin/dashboard.js';
+    <nav class="admin-mobile-nav lg:hidden" aria-label="Admin quick navigation">
+        <button type="button" data-page="dashboard" class="admin-mobile-nav__item active">
+            <i class="fa-solid fa-chart-line admin-mobile-nav__icon"></i>
+            <span>Home</span>
+        </button>
+        <button type="button" data-page="orders" class="admin-mobile-nav__item">
+            <i class="fa-solid fa-bag-shopping admin-mobile-nav__icon"></i>
+            <span>Orders</span>
+        </button>
+        <button type="button" data-page="products" class="admin-mobile-nav__item">
+            <i class="fa-solid fa-box admin-mobile-nav__icon"></i>
+            <span>Products</span>
+        </button>
+        <button type="button" data-page="users" class="admin-mobile-nav__item">
+            <i class="fa-solid fa-users admin-mobile-nav__icon"></i>
+            <span>Users</span>
+        </button>
+        <button type="button" data-page="settings" class="admin-mobile-nav__item">
+            <i class="fa-solid fa-sliders admin-mobile-nav__icon"></i>
+            <span>Settings</span>
+        </button>
+    </nav>
 
-            [runtimeSrc, dashboardSrc].forEach((src) => {
-                const script = document.createElement('script');
-                script.src = src;
-                script.async = false;
-                document.body.appendChild(script);
-            });
-        })();
-    </script>
+    <script defer src="../assets/js/runtimeConfig.js"></script>
+    <script defer src="./dashboard.js"></script>
 </body>
 
 </html>

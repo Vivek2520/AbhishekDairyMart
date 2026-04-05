@@ -4,11 +4,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Login to your grocery, dairy, and daily essentials account." />
-  <title>Login - Abhishek Grocery Mart</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <meta name="description" content="Login to your Abhishek Dairy & General Store account for dairy, grocery, and daily essentials." />
+  <meta name="application-name" content="Abhishek Dairy" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Abhishek Dairy" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png" />
+  <title>Login - Abhishek Dairy & General Store</title>
+  <link rel="stylesheet" href="/assets/css/fonts.css" />
   <style>
     :root {
       --primary: #1E88E5;
@@ -37,7 +43,28 @@
       color: var(--ink);
       font-family: "Outfit", "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
       text-rendering: optimizeLegibility;
+    }
+
+    .install-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 44px;
+      margin-top: 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      border-radius: 999px;
+      padding: 0.68rem 1rem;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      box-shadow: 0 14px 28px rgba(10, 60, 110, 0.14);
+      backdrop-filter: blur(10px);
+      cursor: pointer;
     }
 
     .login-page {
@@ -232,7 +259,7 @@
       background: #fff;
       color: #103f63;
       font: inherit;
-      font-size: 0.92rem;
+      font-size: 1rem;
       padding: 0 2.74rem 0 2.8rem;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
@@ -303,8 +330,8 @@
       top: 50%;
       right: 8px;
       transform: translateY(-50%);
-      width: 30px;
-      height: 30px;
+      width: 44px;
+      height: 44px;
       border: 0;
       border-radius: 9px;
       background: transparent;
@@ -655,6 +682,10 @@
       .products {
         border-radius: 18px;
       }
+
+      .form-card {
+        padding: 1rem;
+      }
     }
 
     @keyframes spin {
@@ -662,7 +693,16 @@
         transform: rotate(360deg);
       }
     }
+
+    @supports (padding: max(0px)) {
+      body {
+        padding-left: max(0px, env(safe-area-inset-left));
+        padding-right: max(0px, env(safe-area-inset-right));
+        padding-bottom: max(0px, env(safe-area-inset-bottom));
+      }
+    }
   </style>
+  <link rel="stylesheet" href="assets/css/customer-mobile.css" />
 </head>
 
 <body data-page="login">
@@ -677,6 +717,9 @@
           <span>Easy Reorder</span>
           <span>Fast Checkout</span>
         </div>
+        <button type="button" data-install-app hidden class="install-pill">
+          Install App
+        </button>
       </section>
 
       <section class="form-wrap" aria-label="Login form">
@@ -694,7 +737,7 @@
                 <path d="M20 21a8 8 0 0 0-16 0"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
-              <input id="loginIdentifier" type="text" placeholder="Email or Username" autocomplete="username"
+              <input id="loginIdentifier" type="text" placeholder="Email or Username" autocomplete="username" autocapitalize="none" spellcheck="false"
                 required />
               <span class="validation-icon" aria-hidden="true"></span>
             </label>
@@ -785,7 +828,9 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script defer src="assets/js/runtimeConfig.js"></script>
+    <script src="assets/js/appConfig.js"></script>
+    <script src="assets/js/runtimeConfig.js"></script>
+    <script defer src="assets/js/mobileApp.js"></script>
   <script>
     const els = {
       loginForm: document.getElementById('loginForm'),
@@ -803,6 +848,18 @@
     };
 
     const API_BASES = (() => {
+      const runtimeConfig = window.appRuntimeConfig;
+      const runtimeCandidateBuilder = runtimeConfig?.buildApiBaseCandidates;
+      if (typeof runtimeCandidateBuilder === 'function') {
+        const runtimeCandidates = runtimeCandidateBuilder('/api');
+        if (Array.isArray(runtimeCandidates) && runtimeCandidates.length) {
+          return runtimeCandidates;
+        }
+      }
+
+      const defaultRemoteApiBase = String(
+        runtimeConfig?.defaultRemoteApiBase || 'https://api-abhishekdairymart.onrender.com/api'
+      ).trim().replace(/\/+$/, '');
       const explicit = String(window.API_BASE_URL || '').trim();
       const bases = [];
       const push = (value) => {
@@ -816,26 +873,75 @@
       }
 
       const { hostname, port, protocol } = window.location;
-      if (protocol === 'file:') {
-        push('http://localhost:5000/api');
-        push('http://127.0.0.1:5000/api');
+      const isNativeLike = protocol === 'file:'
+        || ((protocol === 'http:' || protocol === 'https:') && hostname === 'localhost' && !port);
+
+      if (isNativeLike) {
+        push(defaultRemoteApiBase);
         return bases;
       }
 
       push('/api');
-      if (port && port !== '5000' && protocol !== 'https:') {
-        push(`http://${hostname}:5000/api`);
-        push('http://localhost:5000/api');
-        push('http://127.0.0.1:5000/api');
-      }
       return bases;
     })();
 
     const API_TIMEOUT_MS = 8000;
     const AUTH_SESSION_KEY = 'auth_session';
+    const AUTH_SYNC_KEY = 'auth_session_sync';
+    const AUTH_REDIRECT_FLAG = 'authRedirect';
+    const AUTH_PAGES = new Set(['/login', '/login.html', '/signup', '/signup.html', '/forgot-password', '/forgot-password.html', '/reset-password', '/reset-password.html']);
 
     function getQueryParam(name) {
       return new URLSearchParams(window.location.search).get(name);
+    }
+
+    function normalizePath(pathname = '/') {
+      const lowered = String(pathname || '/').trim().toLowerCase();
+      if (!lowered || lowered === '/') return '/';
+      return lowered.replace(/\/+$/, '') || '/';
+    }
+
+    function isAuthPath(pathname = '/') {
+      return AUTH_PAGES.has(normalizePath(pathname));
+    }
+
+    function getCurrentSession() {
+      const parse = (raw) => {
+        try {
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+          return null;
+        }
+      };
+
+      const local = parse(localStorage.getItem(AUTH_SESSION_KEY));
+      const session = parse(sessionStorage.getItem(AUTH_SESSION_KEY));
+      const stored = local || session;
+      if (!stored?.expiresAt) return stored;
+
+      const expiresAt = new Date(stored.expiresAt).getTime();
+      if (Number.isNaN(expiresAt) || Date.now() >= expiresAt) {
+        safeRemoveStorage(localStorage, AUTH_SESSION_KEY);
+        safeRemoveStorage(sessionStorage, AUTH_SESSION_KEY);
+        return null;
+      }
+
+      return stored;
+    }
+
+    function sanitizeReturnPath(candidate, fallback = null) {
+      const normalized = String(candidate || '').trim();
+      if (!normalized || !normalized.startsWith('/')) {
+        return fallback;
+      }
+
+      try {
+        const url = new URL(normalized, window.location.origin);
+        const safePath = `${url.pathname}${url.search}${url.hash}`;
+        return isAuthPath(url.pathname) ? fallback : safePath;
+      } catch (_) {
+        return fallback;
+      }
     }
 
     function getSafeReturnTo() {
@@ -843,8 +949,7 @@
       if (!raw) return null;
 
       try {
-        const decoded = decodeURIComponent(raw);
-        return decoded.startsWith('/') ? decoded : null;
+        return sanitizeReturnPath(decodeURIComponent(raw), null);
       } catch (_) {
         return null;
       }
@@ -1029,10 +1134,47 @@
     }
 
     function clearLegacyAuthKeys() {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_user');
-      sessionStorage.removeItem('auth_token');
-      sessionStorage.removeItem('auth_user');
+      safeRemoveStorage(localStorage, 'auth_token');
+      safeRemoveStorage(localStorage, 'auth_user');
+      safeRemoveStorage(sessionStorage, 'auth_token');
+      safeRemoveStorage(sessionStorage, 'auth_user');
+    }
+
+    function safeRemoveStorage(storage, key) {
+      try {
+        storage.removeItem(key);
+      } catch (_) {
+        // Ignore restricted-storage cleanup failures.
+      }
+    }
+
+    function safeSetStorage(storage, key, value) {
+      try {
+        storage.setItem(key, value);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function notifyAuthStateChanged(sessionPayload) {
+      const detail = {
+        state: sessionPayload ? 'signed_in' : 'signed_out',
+        session: sessionPayload || null,
+        timestamp: Date.now()
+      };
+
+      try {
+        window.dispatchEvent(new CustomEvent('auth:changed', { detail }));
+      } catch (_) {
+        // Ignore older browser custom-event issues.
+      }
+
+      try {
+        localStorage.setItem(AUTH_SYNC_KEY, JSON.stringify(detail));
+      } catch (_) {
+        // Ignore storage quota/private mode errors.
+      }
     }
 
     function saveLoginSession(result, rememberMe) {
@@ -1048,38 +1190,67 @@
         user: result?.data || null,
         rememberMe: !!rememberMe
       };
+      const serializedSession = JSON.stringify(sessionPayload);
 
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      safeRemoveStorage(localStorage, AUTH_SESSION_KEY);
+      safeRemoveStorage(sessionStorage, AUTH_SESSION_KEY);
       clearLegacyAuthKeys();
 
-      if (rememberMe) {
-        localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionPayload));
-      } else {
-        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionPayload));
+      const wasStored = rememberMe
+        ? (safeSetStorage(localStorage, AUTH_SESSION_KEY, serializedSession)
+          || safeSetStorage(sessionStorage, AUTH_SESSION_KEY, serializedSession))
+        : (safeSetStorage(sessionStorage, AUTH_SESSION_KEY, serializedSession)
+          || safeSetStorage(localStorage, AUTH_SESSION_KEY, serializedSession));
+
+      if (!wasStored) {
+        console.warn('[Auth] Unable to persist the login session in web storage.');
       }
+
+      notifyAuthStateChanged(sessionPayload);
+      return sessionPayload;
     }
 
     function getHomeRedirectUrl(apiBase) {
-      if (window.location.protocol === 'file:') return 'index.html';
-
       try {
-        if (apiBase && /^https?:\/\//i.test(apiBase)) {
-          return new URL('/', new URL(apiBase)).href;
-        }
+        return new URL('index.html', window.location.href).href;
       } catch (_) {
-        // fallback below
+        return window.location.protocol === 'file:' ? 'index.html' : '/';
       }
+    }
 
-      return '/';
+    function appendAuthRedirectHint(url) {
+      try {
+        const nextUrl = new URL(url, window.location.href);
+        nextUrl.searchParams.set(AUTH_REDIRECT_FLAG, '1');
+        return nextUrl.href;
+      } catch (_) {
+        return url;
+      }
     }
 
     function getPostLoginRedirectUrl(apiBase) {
-      return getSafeReturnTo() || getHomeRedirectUrl(apiBase);
+      return sanitizeReturnPath(getSafeReturnTo(), null) || getHomeRedirectUrl(apiBase);
     }
 
     function redirectAfterLogin(apiBase) {
-      window.location.href = getPostLoginRedirectUrl(apiBase);
+      const targetUrl = appendAuthRedirectHint(getPostLoginRedirectUrl(apiBase));
+      try {
+        window.location.replace(targetUrl);
+      } catch (_) {
+        window.location.href = targetUrl;
+      }
+    }
+
+    function redirectAuthenticatedVisitor() {
+      const existingSession = getCurrentSession();
+      if (!existingSession?.token) return;
+
+      const targetUrl = appendAuthRedirectHint(getPostLoginRedirectUrl(''));
+      try {
+        window.location.replace(targetUrl);
+      } catch (_) {
+        window.location.href = targetUrl;
+      }
     }
 
     async function handleLoginSubmit(event) {
@@ -1109,11 +1280,11 @@
 
         setTimeout(() => {
           redirectAfterLogin(apiBase);
-        }, 900);
+        }, 250);
       } catch (error) {
         const message = String(error?.message || '');
         if (isNetworkError(error) || message.toLowerCase().includes('unable to reach backend')) {
-          const serverMsg = 'Cannot connect to server. Start backend on http://localhost:5000';
+          const serverMsg = 'Cannot connect to the server. Please check your connection and try again.';
           showToast(serverMsg, 'error');
           showFormMessage(serverMsg, 'error');
           return;
@@ -1130,6 +1301,7 @@
       els.loginForm.addEventListener('input', toggleSubmitBtn);
     }
 
+    redirectAuthenticatedVisitor();
     updateReturnLinks();
     showContextMessage();
     toggleSubmitBtn();

@@ -5,10 +5,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Buy dairy products online in your area">
+    <meta name="application-name" content="Abhishek Dairy">
     <meta name="keywords"
         content="dairy, grocery, snacks, beverages, home delivery, Waidhan, Singrauli, Amul, Haldiram">
     <meta name="author" content="Abhishek Dairy & General Store">
     <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#0f766e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Abhishek Dairy">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png">
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
@@ -19,45 +27,18 @@
 
     <title>Abhishek Dairy & General Store | Fresh Daily Essentials in Waidhan</title>
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-
-    <!-- Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
-    <!-- Tailwind CSS (configured for purge to reduce size) -->
-    <script>
-        window.tailwind = window.tailwind || {};
-        window.tailwind.config = {
-            purge: ['./**/*.html', './assets/js/**/*.js'],
-            darkMode: false,
-            theme: {
-                extend: {}
-            },
-            variants: {
-                extend: {}
-            },
-            plugins: [
-                function ({ addUtilities }) {
-                    addUtilities({
-                        '.line-clamp-1': { overflow: 'hidden', display: '-webkit-box', '-webkit-line-clamp': '1', '-webkit-box-orient': 'vertical' },
-                        '.line-clamp-2': { overflow: 'hidden', display: '-webkit-box', '-webkit-line-clamp': '2', '-webkit-box-orient': 'vertical' }
-                    });
-                }
-            ]
-        };
-    </script>
-    <script src="https://cdn.tailwindcss.com" defer></script>
+    <link rel="stylesheet" href="/assets/css/fonts.css">
+    <link rel="stylesheet" href="/assets/icons/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/assets/css/tailwind.css">
 
     <style>
         :root {
             --brand-emerald: #059669;
             --brand-emerald-dark: #047857;
             --brand-border: rgba(148, 163, 184, 0.22);
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --mobile-dock-height: 5.15rem;
         }
 
         /* Base Styles */
@@ -70,6 +51,8 @@
         html {
             overflow-x: hidden;
             -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+            scroll-padding-top: 7.5rem;
         }
 
         body {
@@ -80,6 +63,13 @@
             font-size: 16px;
             line-height: 1.5;
             -webkit-text-size-adjust: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overscroll-behavior-y: none;
+        }
+
+        body.app-menu-open {
+            overflow: hidden;
         }
 
         /* ensure images scale on mobile to avoid overflow */
@@ -162,6 +152,7 @@
         }
 
         .sticky-nav {
+            position: relative;
             backdrop-filter: blur(14px);
             background-color: rgba(255, 255, 255, 0.92);
             border-bottom: 1px solid rgba(226, 232, 240, 0.9);
@@ -255,6 +246,487 @@
             box-shadow: 0 18px 32px -22px rgba(15, 23, 42, 0.48);
         }
 
+        .auth-home-shell {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .auth-home-shell--mobile {
+            width: 100%;
+        }
+
+        .auth-home-cta {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.7rem;
+            min-height: 48px;
+            border-radius: 999px;
+            border: 1px solid rgba(203, 213, 225, 0.92);
+            padding: 0.75rem 1.1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .auth-home-cta:hover {
+            transform: translateY(-1px);
+        }
+
+        .auth-home-cta--secondary {
+            background: rgba(255, 255, 255, 0.96);
+            color: #1f2937;
+            box-shadow: 0 18px 32px -26px rgba(15, 23, 42, 0.45);
+        }
+
+        .auth-home-cta--secondary:hover {
+            border-color: rgba(16, 185, 129, 0.26);
+            color: var(--brand-emerald-dark);
+            box-shadow: 0 22px 38px -26px rgba(5, 150, 105, 0.3);
+        }
+
+        .auth-home-cta--primary {
+            border-color: rgba(5, 150, 105, 0.22);
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: #fff;
+            box-shadow: 0 22px 38px -24px rgba(5, 150, 105, 0.44);
+        }
+
+        .auth-home-cta--primary:hover {
+            background: linear-gradient(135deg, #047857 0%, #059669 100%);
+            box-shadow: 0 24px 40px -24px rgba(5, 150, 105, 0.48);
+        }
+
+        .auth-home-cta--block {
+            width: 100%;
+        }
+
+        .auth-home-cta__icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.9rem;
+            height: 1.9rem;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.06);
+            color: currentColor;
+        }
+
+        .auth-home-cta--primary .auth-home-cta__icon {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .auth-user-menu {
+            position: relative;
+        }
+
+        .auth-user-menu--header {
+            display: flex;
+            align-items: center;
+        }
+
+        .auth-menu-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            min-height: 52px;
+            min-width: 0;
+            border-radius: 999px;
+            border: 1px solid rgba(203, 213, 225, 0.92);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96));
+            padding: 0.45rem 0.7rem 0.45rem 0.45rem;
+            color: #0f172a;
+            box-shadow: 0 18px 32px -26px rgba(15, 23, 42, 0.42);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .auth-menu-trigger:hover {
+            transform: translateY(-1px);
+            border-color: rgba(16, 185, 129, 0.3);
+            box-shadow: 0 24px 38px -28px rgba(15, 23, 42, 0.46);
+        }
+
+        .auth-menu-trigger[aria-expanded="true"] {
+            border-color: rgba(16, 185, 129, 0.34);
+            box-shadow: 0 24px 42px -28px rgba(5, 150, 105, 0.35);
+        }
+
+        .auth-menu-trigger--icon {
+            justify-content: center;
+            width: 3.25rem;
+            min-width: 3.25rem;
+            min-height: 3.25rem;
+            padding: 0;
+            gap: 0;
+            border-radius: 999px;
+        }
+
+        .auth-menu-trigger--icon .auth-trigger-meta,
+        .auth-menu-trigger--icon .auth-trigger-chevron {
+            display: none;
+        }
+
+        .auth-menu-trigger--icon .auth-avatar {
+            width: 2.7rem;
+            height: 2.7rem;
+            box-shadow: none;
+        }
+
+        .auth-menu-trigger--logged {
+            border-color: rgba(16, 185, 129, 0.22);
+        }
+
+        .auth-menu-trigger--guest {
+            border-color: rgba(148, 163, 184, 0.24);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(241, 245, 249, 0.96));
+        }
+
+        .auth-avatar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.75rem;
+            height: 2.75rem;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #0f766e 0%, #2563eb 100%);
+            color: #fff;
+            font-size: 0.86rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            box-shadow: 0 16px 28px -18px rgba(37, 99, 235, 0.55);
+            flex-shrink: 0;
+        }
+
+        .auth-avatar--guest {
+            background: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%);
+            color: #475569;
+            box-shadow: 0 16px 26px -20px rgba(15, 23, 42, 0.38);
+            letter-spacing: 0;
+        }
+
+        .auth-avatar--guest i {
+            font-size: 0.98rem;
+        }
+
+        .auth-avatar--large {
+            width: 3.15rem;
+            height: 3.15rem;
+            font-size: 0.96rem;
+        }
+
+        .auth-trigger-meta {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.1rem;
+        }
+
+        .auth-trigger-meta__eyebrow {
+            font-size: 0.64rem;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+
+        .auth-trigger-meta__name {
+            max-width: 10.5rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .auth-trigger-chevron {
+            font-size: 0.78rem;
+            color: #64748b;
+            transition: transform 0.2s ease;
+        }
+
+        .auth-menu-trigger[aria-expanded="true"] .auth-trigger-chevron {
+            transform: rotate(180deg);
+        }
+
+        .auth-menu-panel {
+            position: absolute;
+            top: calc(100% + 0.8rem);
+            right: 0;
+            width: min(22rem, calc(100vw - 2rem));
+            border-radius: 1.4rem;
+            border: 1px solid rgba(203, 213, 225, 0.88);
+            background: rgba(255, 255, 255, 0.98);
+            padding: 1rem;
+            box-shadow: 0 28px 55px -32px rgba(15, 23, 42, 0.48);
+            backdrop-filter: blur(18px);
+            z-index: 120;
+        }
+
+        .auth-menu-summary {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            padding-bottom: 0.95rem;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+        }
+
+        .auth-menu-summary--compact {
+            padding-bottom: 0;
+            border-bottom: 0;
+        }
+
+        .auth-menu-summary__meta {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .auth-menu-summary__title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .auth-menu-summary__title--compact {
+            font-size: 1.02rem;
+        }
+
+        .auth-menu-summary__support {
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 0.82rem;
+            color: #64748b;
+        }
+
+        .auth-menu-details {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            padding-top: 0.95rem;
+        }
+
+        .auth-menu-detail {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.8rem;
+            border-radius: 1rem;
+            border: 1px solid rgba(226, 232, 240, 0.92);
+            background: rgba(248, 250, 252, 0.92);
+            padding: 0.78rem 0.92rem;
+        }
+
+        .auth-menu-detail__icon {
+            margin-top: 0.18rem;
+            color: #0f766e;
+        }
+
+        .auth-menu-detail__meta {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.18rem;
+        }
+
+        .auth-menu-detail__label {
+            margin: 0;
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+
+        .auth-menu-detail__value {
+            margin: 0;
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #0f172a;
+            word-break: break-word;
+        }
+
+        .auth-menu-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: 0.25rem;
+        }
+
+        .auth-status-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 1.75rem;
+            padding: 0.28rem 0.72rem;
+            border-radius: 999px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .auth-status-pill--neutral {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .auth-status-pill--accent {
+            background: rgba(37, 99, 235, 0.12);
+            color: #1d4ed8;
+        }
+
+        .auth-status-pill--success {
+            background: rgba(5, 150, 105, 0.12);
+            color: #047857;
+        }
+
+        .auth-status-pill--warning {
+            background: rgba(245, 158, 11, 0.14);
+            color: #b45309;
+        }
+
+        .auth-menu-items {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            padding-top: 0.95rem;
+        }
+
+        .auth-menu-item {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            border-radius: 1rem;
+            border: 1px solid rgba(226, 232, 240, 0.95);
+            background: #fff;
+            padding: 0.88rem 1rem;
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #334155;
+            transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+
+        .auth-menu-item:hover {
+            transform: translateX(2px);
+            border-color: rgba(16, 185, 129, 0.24);
+            color: #047857;
+            background: rgba(248, 250, 252, 0.92);
+            box-shadow: 0 16px 28px -26px rgba(15, 23, 42, 0.35);
+        }
+
+        .auth-menu-item--danger {
+            color: #be123c;
+        }
+
+        .auth-menu-item--danger:hover {
+            border-color: rgba(244, 63, 94, 0.24);
+            color: #be123c;
+            background: rgba(255, 241, 242, 0.9);
+        }
+
+        .auth-menu-item__content {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .auth-menu-item__arrow {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        .auth-menu-item--block {
+            width: 100%;
+        }
+
+        .auth-menu-intro {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.95rem;
+            padding-bottom: 0.95rem;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+        }
+
+        .auth-menu-intro__meta {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .auth-menu-intro__title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .auth-menu-intro__copy {
+            margin: 0;
+            font-size: 0.85rem;
+            line-height: 1.55;
+            color: #64748b;
+        }
+
+        .auth-menu-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            padding-top: 0.95rem;
+        }
+
+        .auth-menu-footer {
+            margin: 0.95rem 0 0;
+            font-size: 0.78rem;
+            line-height: 1.45;
+            color: #64748b;
+        }
+
+        .auth-mobile-card {
+            width: 100%;
+            border-radius: 1.4rem;
+            border: 1px solid rgba(226, 232, 240, 0.94);
+            background: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(255, 255, 255, 0.98));
+            padding: 1rem;
+            box-shadow: 0 24px 45px -34px rgba(15, 23, 42, 0.35);
+        }
+
+        .auth-mobile-card--user {
+            background: linear-gradient(180deg, rgba(236, 253, 245, 0.94), rgba(255, 255, 255, 0.98));
+        }
+
+        .auth-mobile-card__eyebrow {
+            margin: 0 0 0.6rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+
+        .auth-mobile-card__message {
+            margin: 0.9rem 0 0;
+            font-size: 0.86rem;
+            line-height: 1.55;
+            color: #475569;
+        }
+
+        .auth-mobile-card__actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+            margin-top: 1rem;
+        }
+
         .search-shell input {
             box-shadow: 0 18px 35px -28px rgba(15, 23, 42, 0.28);
         }
@@ -308,6 +780,43 @@
             box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.6);
         }
 
+        .install-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            min-height: 48px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-weight: 600;
+            box-shadow: 0 18px 32px -24px rgba(15, 23, 42, 0.58);
+        }
+
+        .install-action:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        .mobile-menu-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.42);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+            z-index: 45;
+        }
+
+        .mobile-menu-backdrop.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .mobile-bottom-nav {
+            display: none;
+        }
+
         #backToTop:hover {
             transform: translateY(-1px);
         }
@@ -323,6 +832,7 @@
             background: rgba(0, 0, 0, 0.5);
             z-index: 1000;
             overflow-y: auto;
+            padding-top: 0.75rem;
         }
 
         .modal.active {
@@ -340,6 +850,8 @@
             overflow-y: auto;
             border: 1px solid rgba(226, 232, 240, 0.95);
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overscroll-behavior: contain;
+            padding-bottom: max(0px, env(safe-area-inset-bottom));
         }
 
         /* Mobile modal fullscreen */
@@ -454,6 +966,15 @@
                 font-size: 1.25rem !important;
             }
 
+            .auth-menu-panel {
+                right: -0.25rem;
+                width: min(21rem, calc(100vw - 1.5rem));
+            }
+
+            .auth-home-cta {
+                width: 100%;
+            }
+
             /* Hero Section */
             #home {
                 padding: 3rem 0;
@@ -474,9 +995,25 @@
                 gap: 0.75rem;
             }
 
-            #home a {
+            #home a,
+            #home button {
                 padding: 0.75rem 1.25rem !important;
                 font-size: 0.875rem !important;
+            }
+
+            .hero-actions {
+                display: grid;
+                grid-template-columns: 1fr;
+            }
+
+            .hero-actions>*,
+            .hero-stat-grid>* {
+                width: 100%;
+            }
+
+            .hero-stat-grid,
+            .products-highlights {
+                grid-template-columns: 1fr;
             }
 
             /* Products Section */
@@ -677,7 +1214,7 @@
 
             /* Floating WhatsApp Button */
             .floating-whatsapp {
-                bottom: 5rem !important;
+                bottom: calc(var(--mobile-dock-height) + 1rem + env(safe-area-inset-bottom)) !important;
                 right: 1rem !important;
             }
 
@@ -691,7 +1228,7 @@
 
             /* Back to Top */
             #backToTop {
-                bottom: 5rem !important;
+                bottom: calc(var(--mobile-dock-height) + 1rem + env(safe-area-inset-bottom)) !important;
                 left: 1rem !important;
             }
 
@@ -761,21 +1298,112 @@
             }
         }
 
-        /* Prevent horizontal scroll completely */
         @media (max-width: 768px) {
-            * {
-                max-width: 100vw;
-                overflow-x: hidden;
+            body {
+                padding-bottom: calc(var(--mobile-dock-height) + 1.25rem + env(safe-area-inset-bottom));
             }
 
-            .container {
-                max-width: 100%;
+            #mobileMenu {
+                position: absolute;
+                top: calc(100% + 0.65rem);
+                left: 0.75rem;
+                right: 0.75rem;
+                border: 1px solid rgba(226, 232, 240, 0.95);
+                border-radius: 1.5rem;
+                box-shadow: 0 28px 60px -34px rgba(15, 23, 42, 0.4);
+                max-height: calc(100dvh - 8.75rem);
+                overflow-y: auto;
+                z-index: 55;
+            }
+
+            #mobileMenu .flex.flex-col {
+                gap: 0.35rem;
+            }
+
+            #authAreaMobile {
+                padding-top: 0;
+            }
+
+            .mobile-bottom-nav {
+                position: fixed;
+                left: 0.75rem;
+                right: 0.75rem;
+                bottom: calc(0.75rem + env(safe-area-inset-bottom));
+                z-index: 60;
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0.45rem;
+                padding: 0.5rem;
+                border: 1px solid rgba(148, 163, 184, 0.18);
+                border-radius: 1.75rem;
+                background: rgba(15, 23, 42, 0.92);
+                box-shadow: 0 28px 55px -26px rgba(15, 23, 42, 0.58);
+                backdrop-filter: blur(18px);
+            }
+
+            .mobile-bottom-nav__item {
+                position: relative;
+                display: inline-flex;
+                min-height: 64px;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 0.35rem;
+                border-radius: 1.15rem;
+                border: 1px solid transparent;
+                background: transparent;
+                color: rgba(226, 232, 240, 0.82);
+                text-decoration: none;
+                font-size: 0.72rem;
+                font-weight: 700;
+                letter-spacing: 0.01em;
+                transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+            }
+
+            .mobile-bottom-nav__item.is-active,
+            .mobile-bottom-nav__item:hover,
+            .mobile-bottom-nav__item.is-logged-in {
+                border-color: rgba(16, 185, 129, 0.18);
+                background: rgba(255, 255, 255, 0.1);
+                color: #fff;
+            }
+
+            .mobile-bottom-nav__icon {
+                font-size: 1rem;
+                line-height: 1;
+            }
+
+            .mobile-bottom-nav__badge {
+                position: absolute;
+                top: 0.4rem;
+                right: 0.75rem;
+                min-width: 1.25rem;
+                height: 1.25rem;
+                padding: 0 0.28rem;
+                border-radius: 999px;
+                background: #ef4444;
+                color: #fff;
+                font-size: 0.68rem;
+                font-weight: 800;
+                line-height: 1.25rem;
+                text-align: center;
+                box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.92);
+            }
+
+            .floating-whatsapp,
+            #backToTop {
+                bottom: calc(var(--mobile-dock-height) + 1rem + env(safe-area-inset-bottom)) !important;
             }
         }
 
-        /* Smooth scroll behavior */
-        html {
-            scroll-behavior: smooth;
+        @media (min-width: 769px) {
+            .modal.active {
+                align-items: center;
+            }
+
+            .modal-content {
+                border-radius: 1.5rem;
+            }
         }
 
         /* Image optimization */
@@ -789,9 +1417,11 @@
             body {
                 padding-left: max(0.5rem, env(safe-area-inset-left));
                 padding-right: max(0.5rem, env(safe-area-inset-right));
+                padding-top: max(0px, env(safe-area-inset-top));
             }
         }
     </style>
+    <link rel="stylesheet" href="assets/css/customer-mobile.css">
 </head>
 
 <body data-page="home" class="bg-slate-50 text-slate-800">
@@ -803,7 +1433,7 @@
                 <div class="flex flex-wrap items-center gap-4 text-slate-200">
                     <a href="tel:7879355368" class="hover:text-white transition">Call: 7879355368</a>
                     <span class="hidden sm:inline text-slate-500">|</span>
-                    <p>Free delivery above ₹299 within 5 km</p>
+                    <p>Free delivery above ₹499</p>
                 </div>
             </div>
         </div>
@@ -824,9 +1454,9 @@
                     <a href="#categories" class="nav-link font-medium text-slate-700 transition hover:text-emerald-700">Categories</a>
                     <a href="#contact" class="nav-link font-medium text-slate-700 transition hover:text-emerald-700">Contact</a>
                 </nav>
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-3 md:gap-4">
                     <!-- auth buttons will be injected here by JS -->
-                    <div id="authArea" class="flex items-center gap-2">
+                    <div id="authArea" class="hidden md:flex items-center">
                         <!-- placeholder -->
                     </div>
                     <button id="headerCartBtn" class="header-icon-button relative rounded-full border border-slate-200 bg-white p-3 text-slate-700 transition hover:border-emerald-200 hover:text-emerald-700"
@@ -845,19 +1475,23 @@
         </div>
         <!-- Mobile Menu -->
         <div class="hidden border-t border-slate-200 bg-white shadow-lg md:hidden" id="mobileMenu" role="navigation"
-            aria-label="Mobile navigation">
+            aria-label="Mobile navigation" aria-hidden="true">
             <div class="flex flex-col gap-2 px-4 py-4">
                 <a href="#home" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Home</a>
                 <a href="#products" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Products</a>
                 <a href="#categories" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Categories</a>
                 <a href="#contact" class="rounded-2xl px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700">Contact</a>
+                <button type="button" data-install-app hidden class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left font-semibold text-emerald-700 transition hover:bg-emerald-100">
+                    <i class="fa-solid fa-download mr-2"></i>Install app
+                </button>
             </div>
             <!-- mobile auth buttons -->
-            <div id="authAreaMobile" class="flex flex-col py-4 px-4 space-y-2">
+            <div id="authAreaMobile" class="px-4 pb-4">
                 <!-- will be filled by JS -->
             </div>
         </div>
     </header>
+    <div id="mobileMenuBackdrop" class="mobile-menu-backdrop md:hidden" aria-hidden="true"></div>
 
     <!-- Hero Section -->
     <section id="home" class="relative overflow-hidden bg-slate-950 py-16 text-white md:py-24" aria-label="Hero section">
@@ -868,7 +1502,7 @@
                     <span class="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-100">Neighbourhood delivery, store-trust service</span>
                     <h2 class="mt-6 text-4xl font-bold leading-tight md:text-6xl">Fresh dairy, grocery staples, snacks, and daily essentials delivered across Waidhan.</h2>
                     <p class="mt-5 max-w-2xl text-lg leading-8 text-slate-200 md:text-xl">Browse the live catalog, fill your cart in minutes, and place your order on WhatsApp with a complete bill summary and delivery details.</p>
-                    <div class="mt-8 flex flex-wrap gap-4">
+                    <div class="hero-actions mt-8 flex flex-wrap gap-4">
                         <a href="#products"
                             class="icon-action rounded-full bg-emerald-500 px-7 py-3 font-semibold text-slate-950 transition hover:bg-emerald-400"
                             aria-label="Browse products">
@@ -889,14 +1523,19 @@
                             aria-label="Get directions to store">
                             <i class="fa-solid fa-location-dot"></i><span>Visit Store</span>
                         </a>
+                        <button type="button" data-install-app hidden
+                            class="install-action rounded-full px-7 py-3"
+                            aria-label="Install Abhishek Dairy as an app">
+                            <i class="fa-solid fa-download"></i><span>Install App</span>
+                        </button>
                     </div>
-                    <div class="mt-10 grid gap-4 sm:grid-cols-3">
+                    <div class="hero-stat-grid mt-10 grid gap-4 sm:grid-cols-3">
                         <div class="rounded-3xl border border-white/10 bg-white/10 p-4 backdrop-blur">
                             <p class="text-3xl font-bold">5 km</p>
                             <p class="mt-2 text-sm text-slate-200">Fast local delivery radius from Dhotti, Waidhan.</p>
                         </div>
                         <div class="rounded-3xl border border-white/10 bg-white/10 p-4 backdrop-blur">
-                            <p class="text-3xl font-bold">₹299+</p>
+                            <p class="text-3xl font-bold">₹499+</p>
                             <p class="mt-2 text-sm text-slate-200">Unlock free delivery on bigger baskets.</p>
                         </div>
                         <div class="rounded-3xl border border-white/10 bg-white/10 p-4 backdrop-blur">
@@ -943,7 +1582,7 @@
                     <h2 id="products-heading" class="mt-3 text-3xl font-bold text-slate-900 md:text-5xl">Browse daily essentials without waiting for a call back.</h2>
                     <p class="mt-4 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">Search the latest dairy, grocery, namkeen, beverage, and sweet items from the store. Add to cart instantly and send the final order on WhatsApp when you are ready.</p>
                 </div>
-                <div class="grid gap-3 sm:grid-cols-2">
+                <div class="products-highlights grid gap-3 sm:grid-cols-2">
                     <div class="rounded-3xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
                         <p class="text-sm uppercase tracking-[0.18em] text-slate-400">Store promise</p>
                         <p class="mt-2 font-semibold text-slate-900">Fresh picks, straightforward pricing, and quick neighborhood delivery.</p>
@@ -1195,6 +1834,26 @@
         </div>
     </footer>
 
+    <nav class="mobile-bottom-nav md:hidden" aria-label="Quick actions">
+        <a href="#home" class="mobile-bottom-nav__item is-active" data-dock-link data-section="home">
+            <i class="fa-solid fa-house mobile-bottom-nav__icon" aria-hidden="true"></i>
+            <span>Home</span>
+        </a>
+        <a href="#products" class="mobile-bottom-nav__item" data-dock-link data-section="products">
+            <i class="fa-solid fa-bag-shopping mobile-bottom-nav__icon" aria-hidden="true"></i>
+            <span>Browse</span>
+        </a>
+        <button type="button" id="mobileDockCartBtn" class="mobile-bottom-nav__item" aria-label="Open shopping cart">
+            <i class="fa-solid fa-cart-shopping mobile-bottom-nav__icon" aria-hidden="true"></i>
+            <span>Cart</span>
+            <span id="mobileDockCartCount" class="mobile-bottom-nav__badge hidden" aria-live="polite">0</span>
+        </button>
+        <button type="button" id="mobileDockAccountBtn" class="mobile-bottom-nav__item" data-auth-action="open-login" aria-label="Sign in or open your account">
+            <i id="mobileDockAccountIcon" class="fa-regular fa-user mobile-bottom-nav__icon" aria-hidden="true"></i>
+            <span id="mobileDockAccountLabel">Login</span>
+        </button>
+    </nav>
+
     <!-- Floating WhatsApp -->
     <a href="https://wa.me/917879355368" target="_blank" rel="noopener noreferrer"
         class="fixed bottom-6 right-6 z-40 floating-whatsapp" aria-label="Order via WhatsApp">
@@ -1270,6 +1929,7 @@
                     <h3 class="mb-2 font-bold text-slate-800">🎟️ Have a coupon?</h3>
                     <div class="flex gap-2">
                         <input type="text" id="couponCode" placeholder="Enter coupon code"
+                            autocapitalize="characters" spellcheck="false"
                             class="flex-1 rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <button id="applyCouponBtn"
                             class="rounded-2xl bg-emerald-600 px-4 py-2 font-medium text-white transition hover:bg-emerald-700">
@@ -1283,13 +1943,13 @@
                 <div class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5">
                     <h3 class="mb-3 font-bold text-slate-800">📋 Delivery Details</h3>
                     <label for="customerName" class="sr-only">Your Full Name</label>
-                    <input type="text" id="customerName" placeholder="👤 Your Full Name"
+                    <input type="text" id="customerName" placeholder="👤 Your Full Name" autocomplete="name"
                         class="w-full rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <label for="customerPhone" class="sr-only">Phone Number</label>
-                    <input type="tel" id="customerPhone" placeholder="📱 Phone Number"
+                    <input type="tel" id="customerPhone" placeholder="📱 Phone Number" autocomplete="tel" inputmode="tel"
                         class="w-full rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <label for="deliveryAddress" class="sr-only">Complete Delivery Address</label>
-                    <textarea id="deliveryAddress" placeholder="📍 Complete Delivery Address (with Landmark)" rows="3"
+                    <textarea id="deliveryAddress" placeholder="📍 Complete Delivery Address (with Landmark)" rows="3" autocomplete="street-address"
                         class="w-full resize-none rounded-2xl border border-slate-200 p-3 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
                 </div>
 
@@ -1316,7 +1976,7 @@
             <p class="mb-4 text-sm text-slate-500">Use your email or username to continue shopping and manage orders.</p>
             <form id="loginForm" class="space-y-4">
                 <div id="loginFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
-                <input type="text" id="loginIdentifier" placeholder="Email or username" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="text" id="loginIdentifier" placeholder="Email or username" autocapitalize="none" spellcheck="false" class="w-full rounded-2xl border border-slate-200 p-3" required>
                 <input type="password" id="loginPassword" placeholder="Password" class="w-full rounded-2xl border border-slate-200 p-3"
                     required>
                 <div class="flex items-center justify-between">
@@ -1339,19 +1999,19 @@
             <p class="mb-4 text-sm text-slate-500">Verify your email, save your details, and manage future orders more easily.</p>
             <form id="registerForm" class="space-y-4">
                 <div id="registerFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
-                <input type="text" id="regName" placeholder="Full Name" class="w-full rounded-2xl border border-slate-200 p-3" required>
-                <input type="email" id="regEmail" placeholder="Email address" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="text" id="regName" placeholder="Full Name" autocomplete="name" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="email" id="regEmail" placeholder="Email address" autocomplete="email" autocapitalize="none" spellcheck="false" class="w-full rounded-2xl border border-slate-200 p-3" required>
                 <div class="flex gap-2">
                     <button id="sendOtpBtn" type="button" class="rounded-2xl border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50">Send OTP</button>
                     <span id="emailVerifiedPill" class="hidden rounded-full bg-emerald-100 px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Email verified</span>
                 </div>
                 <div id="emailOtpRow" class="hidden space-y-2">
                     <div class="flex gap-2">
-                        <input type="text" id="regOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="flex-1 rounded-2xl border border-slate-200 p-3">
+                        <input type="text" id="regOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" autocomplete="one-time-code" class="flex-1 rounded-2xl border border-slate-200 p-3">
                         <button id="verifyOtpBtn" type="button" class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700">Verify OTP</button>
                     </div>
                 </div>
-                <input type="tel" id="regPhone" placeholder="Phone number" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="tel" id="regPhone" placeholder="Phone number" autocomplete="tel" inputmode="tel" class="w-full rounded-2xl border border-slate-200 p-3" required>
                 <input type="password" id="regPassword" placeholder="Password" class="w-full rounded-2xl border border-slate-200 p-3"
                     required>
                 <input type="password" id="regConfirmPassword" placeholder="Confirm password" class="w-full rounded-2xl border border-slate-200 p-3" required>
@@ -1370,7 +2030,7 @@
             <p class="mb-4 text-sm text-slate-500">We will send reset instructions to your registered email.</p>
             <form id="forgotForm" class="space-y-4">
                 <div id="forgotFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
-                <input type="email" id="forgotEmail" placeholder="Email" class="w-full rounded-2xl border border-slate-200 p-3" required>
+                <input type="email" id="forgotEmail" placeholder="Email" autocomplete="email" autocapitalize="none" spellcheck="false" class="w-full rounded-2xl border border-slate-200 p-3" required>
                 <button id="forgotSubmitBtn" type="submit" class="w-full rounded-2xl bg-amber-500 p-3 font-semibold text-slate-950">Send Reset Link</button>
             </form>
             <p class="mt-4 text-center text-sm text-slate-500">Already have a reset token? <button id="showReset"
@@ -1386,7 +2046,7 @@
             <p class="mb-4 text-sm text-slate-500">Paste the reset token from your email and choose a new password.</p>
             <form id="resetForm" class="space-y-4">
                 <div id="resetFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
-                <input type="text" id="resetTokenInput" placeholder="Reset Token" class="w-full rounded-2xl border border-slate-200 p-3"
+                <input type="text" id="resetTokenInput" placeholder="Reset Token" autocapitalize="none" spellcheck="false" class="w-full rounded-2xl border border-slate-200 p-3"
                     required>
                 <input type="password" id="resetNewPassword" placeholder="New Password"
                     class="w-full rounded-2xl border border-slate-200 p-3" required>
@@ -1406,8 +2066,8 @@
             <form id="profileForm" class="space-y-4">
                 <div id="profileFormMessage" class="hidden rounded-2xl border px-3 py-2 text-sm"></div>
                 <input type="text" id="profileName" placeholder="Full Name" class="w-full rounded-2xl border border-slate-200 p-3" required>
-                <input type="email" id="profileEmail" placeholder="Email" class="w-full rounded-2xl border border-slate-200 p-3">
-                <input type="tel" id="profilePhone" placeholder="Phone number" class="w-full rounded-2xl border border-slate-200 p-3">
+                <input type="email" id="profileEmail" placeholder="Email" autocomplete="email" autocapitalize="none" spellcheck="false" class="w-full rounded-2xl border border-slate-200 p-3">
+                <input type="tel" id="profilePhone" placeholder="Phone number" autocomplete="tel" inputmode="tel" class="w-full rounded-2xl border border-slate-200 p-3">
                 <input type="text" id="profileUsername" placeholder="Username" class="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-slate-500" readonly>
                 <div class="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                     <div>
@@ -1432,6 +2092,8 @@
     </div>
 
     <!-- External JavaScript Files -->
+    <script src="./assets/js/appConfig.js"></script>
+    <script defer src="./assets/js/mobileApp.js"></script>
     <script defer src="./assets/js/runtimeConfig.js"></script>
     <!-- module-based scripts with defer for non-blocking load -->
     <script type="module" defer src="./assets/js/init.js"></script>

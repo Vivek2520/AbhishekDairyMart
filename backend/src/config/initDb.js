@@ -13,6 +13,10 @@ const { seedProducts, getProductsCount } = require('../utils/loadSeedData');
 const ADMIN_SEED_PATH = path.resolve(__dirname, '../../../database/seeds/admins.json');
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
+function isProductionEnvironment() {
+    return String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+}
+
 function buildUsernameFromEmail(email) {
     return String(email || '')
         .toLowerCase()
@@ -51,6 +55,95 @@ async function loadSeedAdmin() {
         console.warn(`[DB] Admin seed unavailable: ${error.message}`);
         return null;
     }
+}
+
+async function ensureConfiguredAdmin(bcrypt) {
+    const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const adminPassword = String(process.env.ADMIN_DEFAULT_PASSWORD || '').trim();
+
+    if (!adminEmail || !adminPassword) {
+        return false;
+    }
+
+    const [rows] = await db.execute(
+        `SELECT id, username, password, role, is_email_verified, is_active
+         FROM users
+         WHERE email = ?
+         LIMIT 1`,
+        [adminEmail]
+    );
+
+    if (rows.length === 0) {
+        const defaultPasswordHash = await bcrypt.hash(adminPassword, 12);
+        await db.execute(
+            `INSERT INTO users (name, username, email, phone, password, role, is_email_verified, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                'Admin',
+                buildUsernameFromEmail(adminEmail),
+                adminEmail,
+                '9876543210',
+                defaultPasswordHash,
+                'admin',
+                true,
+                true
+            ]
+        );
+        console.log('[DB] ✓ Configured admin created from environment');
+        return true;
+    }
+
+    const existingAdmin = rows[0];
+    const needsUsername = !String(existingAdmin.username || '').trim();
+    const needsRole = String(existingAdmin.role || '').trim().toLowerCase() !== 'admin';
+    const needsVerification = Number(existingAdmin.is_email_verified) !== 1;
+    const needsActivation = Number(existingAdmin.is_active) !== 1;
+
+    let shouldSyncPassword = false;
+    try {
+        shouldSyncPassword = !await bcrypt.compare(adminPassword, String(existingAdmin.password || ''));
+    } catch (_) {
+        shouldSyncPassword = true;
+    }
+
+    // In development we keep the configured admin credential deterministic so local
+    // verification and first-run admin access do not drift away from backend/.env.
+    const shouldUpdatePassword = !isProductionEnvironment() && shouldSyncPassword;
+
+    if (!needsUsername && !needsRole && !needsVerification && !needsActivation && !shouldUpdatePassword) {
+        console.log('[DB] ✓ Configured admin already available');
+        return true;
+    }
+
+    const nextPassword = shouldUpdatePassword
+        ? await bcrypt.hash(adminPassword, 12)
+        : existingAdmin.password;
+
+    await db.execute(
+        `UPDATE users
+         SET username = ?,
+             password = ?,
+             role = ?,
+             is_email_verified = ?,
+             is_active = ?
+         WHERE id = ?`,
+        [
+            needsUsername ? buildUsernameFromEmail(adminEmail) : existingAdmin.username,
+            nextPassword,
+            needsRole ? 'admin' : existingAdmin.role,
+            needsVerification ? true : existingAdmin.is_email_verified,
+            needsActivation ? true : existingAdmin.is_active,
+            existingAdmin.id
+        ]
+    );
+
+    if (shouldUpdatePassword) {
+        console.log('[DB] ✓ Configured admin password synced for development');
+    } else {
+        console.log('[DB] ✓ Configured admin metadata synced');
+    }
+
+    return true;
 }
 
 /**
@@ -383,58 +476,42 @@ const initializeDatabase = async () => {
 
         // Insert default admin if not exists (only first time)
         const bcrypt = require('bcryptjs');
+        const configuredAdminEnsured = await ensureConfiguredAdmin(bcrypt);
         const [existingAdmins] = await db.execute('SELECT id FROM users WHERE role = "admin" LIMIT 1');
-        if (existingAdmins.length === 0) {
-            if (process.env.ADMIN_EMAIL && process.env.ADMIN_DEFAULT_PASSWORD) {
-                const defaultPassword = await bcrypt.hash(process.env.ADMIN_DEFAULT_PASSWORD, 12);
+        if (!configuredAdminEnsured && existingAdmins.length === 0) {
+            const seedAdmin = await loadSeedAdmin();
+            if (seedAdmin) {
                 await db.execute(`
-                    INSERT INTO users (name, username, email, phone, password, role, is_email_verified)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO users (
+                        name,
+                        username,
+                        email,
+                        phone,
+                        password,
+                        role,
+                        is_email_verified,
+                        is_active,
+                        last_login
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `, [
-                    'Admin',
-                    buildUsernameFromEmail(process.env.ADMIN_EMAIL),
-                    process.env.ADMIN_EMAIL.toLowerCase(),
-                    '9876543210',
-                    defaultPassword,
+                    seedAdmin.name,
+                    seedAdmin.username,
+                    seedAdmin.email,
+                    seedAdmin.phone,
+                    seedAdmin.password,
                     'admin',
-                    true
+                    true,
+                    true,
+                    seedAdmin.lastLogin && !Number.isNaN(seedAdmin.lastLogin.getTime())
+                        ? seedAdmin.lastLogin
+                        : null
                 ]);
-                console.log('[DB] ✓ Default admin created from environment');
+                console.log('[DB] ✓ Admin created from seed data');
             } else {
-                const seedAdmin = await loadSeedAdmin();
-                if (seedAdmin) {
-                    await db.execute(`
-                        INSERT INTO users (
-                            name,
-                            username,
-                            email,
-                            phone,
-                            password,
-                            role,
-                            is_email_verified,
-                            is_active,
-                            last_login
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    `, [
-                        seedAdmin.name,
-                        seedAdmin.username,
-                        seedAdmin.email,
-                        seedAdmin.phone,
-                        seedAdmin.password,
-                        'admin',
-                        true,
-                        true,
-                        seedAdmin.lastLogin && !Number.isNaN(seedAdmin.lastLogin.getTime())
-                            ? seedAdmin.lastLogin
-                            : null
-                    ]);
-                    console.log('[DB] ✓ Admin created from seed data');
-                } else {
-                    console.log('[DB] Admin seed skipped; set ADMIN_EMAIL and ADMIN_DEFAULT_PASSWORD to auto-create one');
-                }
+                console.log('[DB] Admin seed skipped; set ADMIN_EMAIL and ADMIN_DEFAULT_PASSWORD to auto-create one');
             }
         } else {
-            console.log('[DB] ✓ Admin already exists - skipped creation');
+            console.log('[DB] ✓ Admin bootstrap complete');
         }
 
         // Insert default categories if not exists

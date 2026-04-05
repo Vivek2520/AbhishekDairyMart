@@ -8,28 +8,13 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const jsonDataService = require('../services/jsonDataService');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 
 let jsonUsersReadyPromise = null;
 let jsonAdminsReadyPromise = null;
 
 function normalizeBoolean(value) {
     return value === true || value === 1 || value === '1' || value === 'true';
-}
-
-function isDbUnavailable(error) {
-    const message = String(error?.message || '').toLowerCase();
-    const code = String(error?.code || '').toLowerCase();
-
-    return (
-        code === 'etimedout' ||
-        code === 'econnrefused' ||
-        code === 'ehostunreach' ||
-        code === 'enotfound' ||
-        message.includes('timeout') ||
-        message.includes('connection') ||
-        message.includes('pool is closed') ||
-        message.includes('too many connections')
-    );
 }
 
 async function ensureJsonUsersReady() {
@@ -131,7 +116,7 @@ async function findUserByIdWithFallback(userId) {
         return null;
     }
 
-    if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    if (!(await ensureDatabaseAvailability(db))) {
         return findJsonUserById(numericUserId);
     }
 
@@ -157,7 +142,7 @@ async function findAdminByIdWithFallback(adminId) {
 
     const numericAdminId = Number(normalizedId);
 
-    if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    if (!(await ensureDatabaseAvailability(db))) {
         return findJsonAdminById(normalizedId);
     }
 
@@ -220,58 +205,112 @@ const resolveTokenSubjectId = (decoded) => {
     return normalized || null;
 };
 
+function getBearerToken(req) {
+    const authHeader = String(req?.headers?.authorization || '').trim();
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return null;
+    }
+
+    const token = authHeader.slice(7).trim();
+    return token || null;
+}
+
+function parseCookieHeader(cookieHeader = '') {
+    return String(cookieHeader || '')
+        .split(';')
+        .reduce((cookies, entry) => {
+            const separatorIndex = entry.indexOf('=');
+            if (separatorIndex === -1) {
+                return cookies;
+            }
+
+            const key = entry.slice(0, separatorIndex).trim();
+            const value = entry.slice(separatorIndex + 1).trim();
+
+            if (key) {
+                cookies[key] = value;
+            }
+
+            return cookies;
+        }, {});
+}
+
+function getCookieToken(req) {
+    const explicitCookieToken = String(req?.cookies?.token || '').trim();
+    if (explicitCookieToken) {
+        return explicitCookieToken;
+    }
+
+    const cookies = parseCookieHeader(req?.headers?.cookie || '');
+    const headerCookieToken = String(cookies.token || '').trim();
+    return headerCookieToken || null;
+}
+
+function getUserTokenFromRequest(req) {
+    return getBearerToken(req) || getCookieToken(req);
+}
+
 /**
  * Middleware to authenticate regular users
  */
 const authenticateUser = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-        
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        const token = getUserTokenFromRequest(req);
+
+        if (!token) {
             return res.status(401).json({
                 success: false,
                 message: 'Access denied. No token provided.'
             });
         }
-        
-        const token = authHeader.split(' ')[1];
-        
+
+        let decoded;
         try {
-            const decoded = verifyToken(token);
-            const userId = resolveTokenUserId(decoded);
-            if (!userId) {
-                return res.status(401).json({
-                    success: false,
-                    message: 'Invalid token payload.'
-                });
-            }
-            
-            const user = await findUserByIdWithFallback(userId);
-
-            if (!user || !normalizeBoolean(user.is_active)) {
-                return res.status(401).json({
-                    success: false,
-                    message: 'Invalid token or user not found.'
-                });
-            }
-
-            if (String(user.role || '').toLowerCase() !== 'user') {
-                return res.status(403).json({
-                    success: false,
-                    message: 'Access denied. User account required.'
-                });
-            }
-            
-            req.user = user;
-            req.user.userId = req.user.id; // Fix for controller compatibility
-            req.user.exp = decoded?.exp || null;
-            next();
+            decoded = verifyToken(token);
         } catch (jwtError) {
             return res.status(401).json({
                 success: false,
                 message: 'Invalid or expired token.'
             });
         }
+
+        const userId = resolveTokenUserId(decoded);
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid token payload.'
+            });
+        }
+
+        let user;
+        try {
+            user = await findUserByIdWithFallback(userId);
+        } catch (lookupError) {
+            console.error('[Auth] User lookup error:', lookupError.message);
+            return res.status(500).json({
+                success: false,
+                message: 'Authentication error.'
+            });
+        }
+
+        if (!user || !normalizeBoolean(user.is_active)) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid token or user not found.'
+            });
+        }
+
+        if (String(user.role || '').toLowerCase() !== 'user') {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied. User account required.'
+            });
+        }
+
+        req.user = user;
+        req.user.userId = req.user.id; // Fix for controller compatibility
+        req.user.exp = decoded?.exp || null;
+        next();
     } catch (error) {
         console.error('[Auth] User authentication error:', error.message);
         return res.status(500).json({
@@ -297,34 +336,45 @@ const authenticateAdmin = async (req, res, next) => {
         
         const token = authHeader.split(' ')[1];
         
+        let decoded;
         try {
-            const decoded = verifyToken(token);
-            const adminId = resolveTokenSubjectId(decoded);
-            if (!adminId) {
-                return res.status(401).json({
-                    success: false,
-                    message: 'Invalid or expired admin token.'
-                });
-            }
-
-            const admin = await findAdminByIdWithFallback(adminId);
-            
-            if (!admin || !normalizeBoolean(admin.is_active) || !isAdminRole(admin.role)) {
-                return res.status(403).json({
-                    success: false,
-                    message: 'Access denied. Admin privileges required.'
-                });
-            }
-            
-            req.admin = admin;
-            req.admin.userId = req.admin.id; // Fix for controller compatibility
-            next();
+            decoded = verifyToken(token);
         } catch (jwtError) {
             return res.status(401).json({
                 success: false,
                 message: 'Invalid or expired admin token.'
             });
         }
+
+        const adminId = resolveTokenSubjectId(decoded);
+        if (!adminId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid or expired admin token.'
+            });
+        }
+
+        let admin;
+        try {
+            admin = await findAdminByIdWithFallback(adminId);
+        } catch (lookupError) {
+            console.error('[Auth] Admin lookup error:', lookupError.message);
+            return res.status(500).json({
+                success: false,
+                message: 'Authentication error.'
+            });
+        }
+
+        if (!admin || !normalizeBoolean(admin.is_active) || !isAdminRole(admin.role)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied. Admin privileges required.'
+            });
+        }
+
+        req.admin = admin;
+        req.admin.userId = req.admin.id; // Fix for controller compatibility
+        next();
     } catch (error) {
         console.error('[Auth] Admin authentication error:', error.message);
         return res.status(500).json({
@@ -340,14 +390,12 @@ const authenticateAdmin = async (req, res, next) => {
  */
 const optionalAuth = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-        
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        const token = getUserTokenFromRequest(req);
+
+        if (!token) {
             return next();
         }
-        
-        const token = authHeader.split(' ')[1];
-        
+
         try {
             const decoded = verifyToken(token);
             const userId = resolveTokenUserId(decoded);

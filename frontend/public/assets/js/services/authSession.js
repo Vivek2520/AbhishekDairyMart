@@ -8,14 +8,39 @@ function safeParse(raw) {
     }
 }
 
+function getStorageItem(storage, key) {
+    try {
+        return storage.getItem(key);
+    } catch (_) {
+        return null;
+    }
+}
+
+function setStorageItem(storage, key, value) {
+    try {
+        storage.setItem(key, value);
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function removeStorageItem(storage, key) {
+    try {
+        storage.removeItem(key);
+    } catch (_) {
+        // Ignore storage access issues in restricted browser contexts.
+    }
+}
+
 function clearSessionStorageOnly() {
-    localStorage.removeItem(AUTH_SESSION_KEY);
-    sessionStorage.removeItem(AUTH_SESSION_KEY);
+    removeStorageItem(localStorage, AUTH_SESSION_KEY);
+    removeStorageItem(sessionStorage, AUTH_SESSION_KEY);
 }
 
 function getStoredSession() {
-    const localRaw = localStorage.getItem(AUTH_SESSION_KEY);
-    const sessionRaw = sessionStorage.getItem(AUTH_SESSION_KEY);
+    const localRaw = getStorageItem(localStorage, AUTH_SESSION_KEY);
+    const sessionRaw = getStorageItem(sessionStorage, AUTH_SESSION_KEY);
 
     return safeParse(localRaw) || safeParse(sessionRaw);
 }
@@ -50,14 +75,21 @@ export function saveAuthSession({ token, expiresAt, user, rememberMe }) {
         user: user || null,
         rememberMe: !!rememberMe
     };
+    const serializedPayload = JSON.stringify(payload);
 
     clearSessionStorageOnly();
 
     if (payload.rememberMe) {
-        localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(payload));
+        if (!setStorageItem(localStorage, AUTH_SESSION_KEY, serializedPayload)) {
+            setStorageItem(sessionStorage, AUTH_SESSION_KEY, serializedPayload);
+        }
     } else {
-        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(payload));
+        if (!setStorageItem(sessionStorage, AUTH_SESSION_KEY, serializedPayload)) {
+            setStorageItem(localStorage, AUTH_SESSION_KEY, serializedPayload);
+        }
     }
+
+    return payload;
 }
 
 export function isAuthenticatedSession() {

@@ -7,8 +7,7 @@
 
 const path = require('path');
 require('dotenv').config({
-    path: path.resolve(__dirname, '../../.env'),
-    override: true
+    path: path.resolve(__dirname, '../../.env')
 });
 
 /**
@@ -17,7 +16,7 @@ require('dotenv').config({
  * CRITICAL SECURITY ENHANCEMENT - Prevents misconfiguration
  */
 const validateEnvironment = () => {
-const requiredEnvVars = ['JWT_SECRET', 'ADMIN_PASSWORD_HASH', 'NODE_ENV', 'CORS_ORIGINS'];
+    const requiredEnvVars = ['JWT_SECRET', 'NODE_ENV', 'CORS_ORIGINS'];
     const missingVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
     
     if (missingVars.length > 0) {

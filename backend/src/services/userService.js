@@ -12,6 +12,7 @@ const jsonDataService = require('./jsonDataService');
 const otpService = require('./otpService');
 const { sendMail } = require('../utils/mailer');
 const { AppError } = require('../utils/AppError');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 
 const usersDB = dbService.users;
 const emailVerificationsDB = dbService.emailVerifications;
@@ -28,21 +29,23 @@ let jsonProductsReadyPromise = null;
 let fallbackLogged = false;
 let mailTransporter = null;
 
-function isDbUnavailable(error) {
-  const message = String(error?.message || '').toLowerCase();
-  const code = String(error?.code || '').toLowerCase();
+function buildOtpDeliveryPayload(email, otpPayload, mailResult = {}) {
+  const responseData = {
+    email,
+    expiresAt: otpPayload?.expiresAt || null,
+    delivery: {
+      sent: mailResult?.sent === true,
+      skipped: mailResult?.skipped === true,
+      reason: mailResult?.reason ? String(mailResult.reason) : null
+    }
+  };
 
-  return (
-    code === 'etimedout' ||
-    code === 'econnrefused' ||
-    code === 'ehostunreach' ||
-    code === 'enotfound' ||
-    message.includes('timeout') ||
-    message.includes('connect etimedout') ||
-    message.includes('connection') ||
-    message.includes('pool is closed') ||
-    message.includes('too many connections')
-  );
+  const debugOtp = otpService.getOtpForDebug(email);
+  if (debugOtp) {
+    responseData.debugOtp = debugOtp;
+  }
+
+  return responseData;
 }
 
 async function ensureJsonUsersReady() {
@@ -66,7 +69,7 @@ function logFallback(error) {
 }
 
 async function withUserStore(primaryAction, fallbackAction) {
-  if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+  if (!(await ensureDatabaseAvailability(db))) {
     logFallback(new Error('MySQL marked offline during startup'));
     await ensureJsonUsersReady();
     return fallbackAction();
@@ -115,7 +118,7 @@ async function ensureJsonProductsReady() {
 }
 
 async function withEmailVerificationStore(primaryAction, fallbackAction) {
-  if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+  if (!(await ensureDatabaseAvailability(db))) {
     logFallback(new Error('MySQL marked offline during startup'));
     await ensureJsonEmailVerificationsReady();
     return fallbackAction();
@@ -140,6 +143,76 @@ async function findJsonEmailVerificationRecords(email) {
   return jsonEmailVerificationsDB.findWhere(
     (record) => String(record?.email || '').toLowerCase().trim() === normalizedEmail
   );
+}
+
+async function runShadowWrite(label, writer) {
+  try {
+    return await writer();
+  } catch (error) {
+    console.warn(`[UserService] Shadow sync skipped for ${label}: ${error.message}`);
+    return null;
+  }
+}
+
+async function upsertJsonUserShadow(userRecord = {}, options = {}) {
+  await ensureJsonUsersReady();
+
+  const { allowCreate = true } = options;
+  const desiredId = Number(userRecord?.id);
+  const normalizedEmail = normalizeEmail(userRecord?.email);
+  const existing = jsonUsersDB.findOneWhere((entry) => {
+    const matchesId = Number.isInteger(desiredId) && desiredId > 0 && Number(entry?.id) === desiredId;
+    const matchesEmail = normalizedEmail && normalizeEmail(entry?.email) === normalizedEmail;
+    return matchesId || matchesEmail;
+  });
+
+  const createdAt = userRecord.created_at || userRecord.createdAt || existing?.created_at || existing?.createdAt || new Date().toISOString();
+  const updatedAt = userRecord.updated_at || userRecord.updatedAt || new Date().toISOString();
+  const fallbackUsername = normalizedEmail ? normalizedEmail.split('@')[0] : String(existing?.username || '').trim();
+  const nextRecord = {
+    ...(existing || {}),
+    ...(Number.isInteger(desiredId) && desiredId > 0 ? { id: desiredId } : {}),
+    ...(userRecord.name !== undefined ? { name: String(userRecord.name || '').trim() } : {}),
+    ...(normalizedEmail ? { email: normalizedEmail } : {}),
+    ...(userRecord.username !== undefined
+      ? { username: String(userRecord.username || '').trim() || fallbackUsername }
+      : existing?.username
+        ? {}
+        : fallbackUsername
+          ? { username: fallbackUsername }
+          : {}),
+    ...(userRecord.phone !== undefined ? { phone: userRecord.phone ? String(userRecord.phone).trim() : null } : {}),
+    ...(userRecord.password !== undefined ? { password: userRecord.password } : {}),
+    ...(userRecord.role !== undefined ? { role: String(userRecord.role || 'user').trim() || 'user' } : existing?.role ? {} : { role: 'user' }),
+    ...(userRecord.is_active !== undefined ? { is_active: normalizeBoolean(userRecord.is_active) } : existing ? {} : { is_active: true }),
+    ...(userRecord.is_email_verified !== undefined ? { is_email_verified: normalizeBoolean(userRecord.is_email_verified) } : {}),
+    ...(userRecord.last_login !== undefined ? { last_login: userRecord.last_login } : {}),
+    ...(userRecord.resetToken !== undefined ? { resetToken: userRecord.resetToken } : {}),
+    ...(userRecord.resetTokenExpires !== undefined ? { resetTokenExpires: userRecord.resetTokenExpires } : {}),
+    created_at: createdAt,
+    updated_at: updatedAt
+  };
+
+  if (existing) {
+    return jsonUsersDB.update(existing.id, nextRecord);
+  }
+
+  if (!allowCreate) {
+    return null;
+  }
+
+  const created = await jsonUsersDB.create(nextRecord);
+  const needsIdentityFix = (
+    (Number.isInteger(desiredId) && desiredId > 0 && Number(created?.id) !== desiredId) ||
+    created?.created_at !== createdAt ||
+    created?.updated_at !== updatedAt
+  );
+
+  if (!needsIdentityFix) {
+    return created;
+  }
+
+  return jsonUsersDB.update(created.id, nextRecord);
 }
 
 function normalizeEmail(email) {
@@ -448,16 +521,27 @@ class UserService {
     // Safely create user (ignore missing username column during INSERT)
     try {
       return await withUserStore(
-        () => usersDB.create(newUser),
+        async () => {
+          const createdUser = await usersDB.create(newUser);
+          await runShadowWrite('user create', () => upsertJsonUserShadow(createdUser));
+          return createdUser;
+        },
         () => jsonUsersDB.create(newUser)
       );
     } catch (error) {
       if (/unknown column.*username/i.test(String(error.message || ''))) {
         console.warn('[UserService] username column missing during createUser, omitting from MySQL INSERT');
         // Retry without username field
-        const { username, ...mysqlSafeUser } = newUser;
+        const { username: omittedUsername, ...mysqlSafeUser } = newUser;
         return await withUserStore(
-          () => usersDB.create(mysqlSafeUser),
+          async () => {
+            const createdUser = await usersDB.create(mysqlSafeUser);
+            await runShadowWrite('user create', () => upsertJsonUserShadow({
+              ...createdUser,
+              username: generatedUsername
+            }));
+            return createdUser;
+          },
           () => jsonUsersDB.create(newUser)
         );
       }
@@ -531,7 +615,15 @@ class UserService {
 
     try {
       await withUserStore(
-        () => usersDB.update(userId, { last_login: timestamp }),
+        async () => {
+          const updatedUser = await usersDB.update(userId, { last_login: timestamp });
+          await runShadowWrite('last login', () => upsertJsonUserShadow({
+            id: userId,
+            email: updatedUser?.email,
+            last_login: timestamp,
+            updated_at: timestamp
+          }, { allowCreate: false }));
+        },
         () => jsonUsersDB.update(userId, { last_login: timestamp })
       );
     } catch (error) {
@@ -566,16 +658,33 @@ class UserService {
     }
 
     return withUserStore(
-      () => usersDB.update(userId, safeUpdates),
+      async () => {
+        const updatedUser = await usersDB.update(userId, safeUpdates);
+        await runShadowWrite('user profile', () => upsertJsonUserShadow({
+          id: userId,
+          ...(updatedUser || {}),
+          ...safeUpdates,
+          updated_at: new Date().toISOString()
+        }));
+        return updatedUser;
+      },
       () => jsonUsersDB.update(userId, safeUpdates)
     );
   }
 
   async updatePassword(userId, newPassword) {
     const hashedPassword = await bcrypt.hash(newPassword, 12);
+    const timestamp = new Date().toISOString();
 
     await withUserStore(
-      () => usersDB.update(userId, { password: hashedPassword }),
+      async () => {
+        await usersDB.update(userId, { password: hashedPassword });
+        await runShadowWrite('password update', () => upsertJsonUserShadow({
+          id: userId,
+          password: hashedPassword,
+          updated_at: timestamp
+        }, { allowCreate: false }));
+      },
       () => jsonUsersDB.update(userId, { password: hashedPassword })
     );
   }
@@ -1008,11 +1117,19 @@ class UserService {
     const resetPayload = buildPasswordResetToken();
 
     await withUserStore(
-      () =>
-        db.execute(
+      async () => {
+        await db.execute(
           'UPDATE users SET password_reset_token = ?, password_reset_expires_at = ? WHERE id = ?',
           [resetPayload.tokenHash, resetPayload.expiresAt, user.id]
-        ),
+        );
+        await runShadowWrite('password reset token', () => upsertJsonUserShadow({
+          id: user.id,
+          email: normalizedEmail,
+          resetToken: resetPayload.tokenHash,
+          resetTokenExpires: resetPayload.expiresAt.toISOString(),
+          updated_at: new Date().toISOString()
+        }, { allowCreate: false }));
+      },
       () =>
         jsonUsersDB.update(user.id, {
           resetToken: resetPayload.tokenHash,
@@ -1084,6 +1201,14 @@ class UserService {
           [hashedPassword, rows[0].id]
         );
 
+        await runShadowWrite('password reset completion', () => upsertJsonUserShadow({
+          id: rows[0].id,
+          password: hashedPassword,
+          resetToken: null,
+          resetTokenExpires: null,
+          updated_at: new Date().toISOString()
+        }, { allowCreate: false }));
+
         return {
           message: 'Password reset successfully'
         };
@@ -1141,36 +1266,33 @@ class UserService {
         console.info(`[OTP][DEV] Email verification OTP for ${normalizedEmail}: ${otpPayload.otp}`);
       }
 
-      const responseData = {
-        email: normalizedEmail,
-        expiresAt: otpPayload.expiresAt
-      };
-      const debugOtp = otpService.getOtpForDebug(normalizedEmail);
-      if (debugOtp) {
-        responseData.debugOtp = debugOtp;
+      if (!mailResult?.sent && process.env.NODE_ENV === 'production') {
+        otpService.clearOtp(normalizedEmail);
+        throw new AppError(
+          mailResult?.reason || 'Email delivery is not configured on this server.',
+          503,
+          'OtpDeliveryError'
+        );
       }
 
       return {
         message: mailResult?.sent
           ? 'OTP sent successfully'
-          : 'OTP generated successfully. Configure EMAIL_USER/EMAIL_PASS to send real emails.',
-        data: responseData
+          : 'OTP generated, but email delivery is not configured on this server.',
+        data: buildOtpDeliveryPayload(normalizedEmail, otpPayload, mailResult)
       };
     } catch (error) {
       if (process.env.NODE_ENV !== 'production') {
         console.warn(`[OTP][DEV] Email delivery failed for ${normalizedEmail}: ${error?.message || 'unknown error'}`);
-        const responseData = {
-          email: normalizedEmail,
-          expiresAt: otpPayload.expiresAt
+        const mailResult = {
+          sent: false,
+          skipped: false,
+          reason: error?.message || 'Unknown email delivery error'
         };
-        const debugOtp = otpService.getOtpForDebug(normalizedEmail);
-        if (debugOtp) {
-          responseData.debugOtp = debugOtp;
-        }
 
         return {
-          message: 'OTP generated successfully. Email delivery is unavailable in local mode.',
-          data: responseData
+          message: 'OTP generated, but email delivery failed in local mode.',
+          data: buildOtpDeliveryPayload(normalizedEmail, otpPayload, mailResult)
         };
       }
 
@@ -1230,9 +1352,19 @@ class UserService {
     if (users.length === 0) return false;
 
     const userId = users[0].id;
+    const timestamp = new Date().toISOString();
     try {
       await withUserStore(
-        () => usersDB.update(userId, { is_email_verified: true }),
+        async () => {
+          const updatedUser = await usersDB.update(userId, { is_email_verified: true });
+          await runShadowWrite('email verification', () => upsertJsonUserShadow({
+            id: userId,
+            email: normalizedEmail,
+            ...(updatedUser || {}),
+            is_email_verified: true,
+            updated_at: timestamp
+          }, { allowCreate: false }));
+        },
         () => jsonUsersDB.update(userId, { is_email_verified: true })
       );
     } catch (error) {

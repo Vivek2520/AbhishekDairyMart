@@ -23,6 +23,14 @@ function firstDefined(...keys) {
   return '';
 }
 
+function firstConfigured(...keys) {
+  for (const key of keys) {
+    const value = normalize(process.env[key]);
+    if (isConfiguredValue(value)) return value;
+  }
+  return '';
+}
+
 function isConfiguredValue(value) {
   const normalized = normalize(value);
   if (!normalized) return false;
@@ -43,21 +51,48 @@ function normalizeSmtpPassword(pass, host, service) {
   return normalized;
 }
 
+function resolveEmailUser() {
+  return firstConfigured('EMAIL_USER', 'SMTP_USER', 'ADMIN_EMAIL')
+    || firstDefined('EMAIL_USER', 'SMTP_USER', 'ADMIN_EMAIL');
+}
+
+function resolveEmailPassword(host, service) {
+  return normalizeSmtpPassword(
+    firstConfigured('EMAIL_PASS', 'SMTP_PASS')
+      || firstDefined('EMAIL_PASS', 'SMTP_PASS'),
+    host,
+    service
+  );
+}
+
+function buildFromAddress(user) {
+  const explicit = firstDefined('EMAIL_FROM', 'SMTP_FROM');
+  if (explicit) return explicit;
+
+  const normalizedUser = normalize(user);
+  if (!normalizedUser) return '';
+
+  const fromName = firstDefined('EMAIL_FROM_NAME', 'STORE_NAME');
+  return fromName ? `${fromName} <${normalizedUser}>` : normalizedUser;
+}
+
 function hasCredentials() {
-  const user = firstDefined('EMAIL_USER', 'SMTP_USER');
-  const pass = firstDefined('EMAIL_PASS', 'SMTP_PASS');
+  const host = firstDefined('EMAIL_HOST', 'SMTP_HOST');
+  const service = firstDefined('EMAIL_SERVICE', 'SMTP_SERVICE') || 'gmail';
+  const user = resolveEmailUser();
+  const pass = resolveEmailPassword(host, service);
   return isConfiguredValue(user) && isConfiguredValue(pass);
 }
 
 function createTransporter() {
-  const user = firstDefined('EMAIL_USER', 'SMTP_USER');
+  const user = resolveEmailUser();
   const host = firstDefined('EMAIL_HOST', 'SMTP_HOST');
   const portValue = firstDefined('EMAIL_PORT', 'SMTP_PORT');
   const port = Number(portValue || 587);
   const service = firstDefined('EMAIL_SERVICE', 'SMTP_SERVICE') || 'gmail';
   const secureValue = firstDefined('EMAIL_SECURE', 'SMTP_SECURE');
   const secure = secureValue === 'true' || port === 465;
-  const pass = normalizeSmtpPassword(firstDefined('EMAIL_PASS', 'SMTP_PASS'), host, service);
+  const pass = resolveEmailPassword(host, service);
 
   if (!isConfiguredValue(user) || !isConfiguredValue(pass)) {
     return null;
@@ -98,7 +133,7 @@ async function sendMail(payload = {}) {
     return {
       sent: false,
       skipped: true,
-      reason: 'EMAIL_USER/EMAIL_PASS (or SMTP_USER/SMTP_PASS) not configured'
+      reason: 'Email delivery is not configured. Add a real Gmail app password to EMAIL_PASS in backend/.env.'
     };
   }
 
@@ -111,7 +146,7 @@ async function sendMail(payload = {}) {
     };
   }
 
-  const from = firstDefined('EMAIL_FROM', 'SMTP_FROM', 'EMAIL_USER', 'SMTP_USER');
+  const from = buildFromAddress(resolveEmailUser());
   await mailer.sendMail({
     from,
     to,
@@ -120,7 +155,11 @@ async function sendMail(payload = {}) {
     html: html || undefined
   });
 
-  return { sent: true };
+  return {
+    sent: true,
+    skipped: false,
+    from
+  };
 }
 
 module.exports = {

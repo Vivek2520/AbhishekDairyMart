@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f766e">
+    <title>Offline | Abhishek Dairy</title>
+    <link rel="stylesheet" href="/assets/css/fonts.css">
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f8fafc;
+            --card: rgba(255, 255, 255, 0.96);
+            --line: rgba(148, 163, 184, 0.22);
+            --text: #0f172a;
+            --muted: #475569;
+            --brand: #0f766e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            padding: 1.5rem;
+            background:
+                radial-gradient(circle at top left, rgba(15, 118, 110, 0.12), transparent 34%),
+                linear-gradient(180deg, #f8fafc 0%, #eef6f5 100%);
+            color: var(--text);
+            font-family: Inter, system-ui, sans-serif;
+        }
+
+        main {
+            width: min(100%, 32rem);
+            border: 1px solid var(--line);
+            border-radius: 1.75rem;
+            background: var(--card);
+            padding: 1.75rem;
+            box-shadow: 0 30px 60px -40px rgba(15, 23, 42, 0.35);
+        }
+
+        h1 {
+            margin: 0.4rem 0 0;
+            font-size: clamp(1.8rem, 6vw, 2.6rem);
+            line-height: 1.05;
+        }
+
+        p {
+            margin: 0.9rem 0 0;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-radius: 999px;
+            padding: 0.45rem 0.9rem;
+            background: rgba(15, 118, 110, 0.1);
+            color: var(--brand);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.85rem;
+            margin-top: 1.5rem;
+        }
+
+        a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 0.8rem 1.1rem;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        .primary {
+            background: linear-gradient(135deg, #0f766e, #10b981);
+            color: #fff;
+        }
+
+        .secondary {
+            border: 1px solid var(--line);
+            color: var(--text);
+            background: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <span class="eyebrow">Offline Mode</span>
+        <h1>You can keep browsing once your connection comes back.</h1>
+        <p>The app shell is installed, but this page needs a network connection for live products, login, and orders.</p>
+        <div class="actions">
+            <a class="primary" href="/">Try again</a>
+            <a class="secondary" href="tel:7879355368">Call the store</a>
+        </div>
+    </main>
+</body>
+
+</html>

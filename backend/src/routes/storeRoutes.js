@@ -1,26 +1,9 @@
 const express = require('express');
 const db = require('../config/db');
 const { readSettings } = require('../services/settingsStore');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 
 const router = express.Router();
-
-const isDbUnavailable = (error) => {
-  const message = String(error?.message || '').toLowerCase();
-  const code = String(error?.code || '').toLowerCase();
-
-  return (
-    code === 'etimedout' ||
-    code === 'econnrefused' ||
-    code === 'ehostunreach' ||
-    code === 'enotfound' ||
-    code === 'er_no_such_table' ||
-    message.includes('timeout') ||
-    message.includes('connection') ||
-    message.includes('pool is closed') ||
-    message.includes('too many connections') ||
-    message.includes("doesn't exist")
-  );
-};
 
 function mapDbRowsToPublicSettings(rows = []) {
   const values = rows.reduce((acc, row) => {
@@ -61,7 +44,7 @@ function mapFileSettingsToPublicSettings(settings = {}) {
 
 router.get('/settings', async (req, res) => {
   try {
-    if (typeof db.isDatabaseAvailable === 'function' && db.isDatabaseAvailable()) {
+    if (await ensureDatabaseAvailability(db)) {
       try {
         const [rows] = await db.execute(
           `SELECT setting_key, setting_value

@@ -8,6 +8,7 @@ import {
     loadProfileIntoModal,
     logoutUser,
     redirectToLogin,
+    redirectToSignup,
     showModal,
     updateAuthUI
 } from './authHelpers.js';
@@ -28,6 +29,7 @@ const registerState = {
 
 let cartUnsubscribe = null;
 let storeConfig = { ...DEFAULT_STORE_CONFIG };
+let activeDockSection = 'home';
 
 function byId(id) {
     return document.getElementById(id);
@@ -84,6 +86,40 @@ function setFormMessage(elementId, message = '', type = 'info') {
 
     element.className = `rounded-2xl border px-3 py-2 text-sm ${tone}`;
     element.textContent = message;
+}
+
+function getOtpDispatchState(result, sentFallbackMessage = 'OTP sent to your email.') {
+    const delivery = result?.data?.delivery || {};
+    const deliverySent = delivery?.sent === true;
+    const debugOtp = String(result?.data?.debugOtp || '').trim();
+    const reason = String(delivery?.reason || '').trim();
+
+    if (deliverySent) {
+        return {
+            deliverySent: true,
+            message: result?.message || sentFallbackMessage,
+            toastType: 'success'
+        };
+    }
+
+    const baseMessage = String(
+        result?.message || 'OTP generated, but email delivery is not configured on this server.'
+    ).trim();
+    const parts = [baseMessage];
+
+    if (reason && !baseMessage.toLowerCase().includes(reason.toLowerCase())) {
+        parts.push(reason);
+    }
+
+    if (debugOtp) {
+        parts.push(`Dev OTP: ${debugOtp}`);
+    }
+
+    return {
+        deliverySent: false,
+        message: parts.join(' '),
+        toastType: 'warning'
+    };
 }
 
 function parsePrice(value) {
@@ -143,11 +179,16 @@ function openModal(id) {
 function toggleMobileMenu(forceOpen = null) {
     const menu = byId('mobileMenu');
     const toggle = byId('menuToggle');
+    const backdrop = byId('mobileMenuBackdrop');
     if (!menu || !toggle) return;
 
     const willOpen = typeof forceOpen === 'boolean' ? forceOpen : menu.classList.contains('hidden');
     menu.classList.toggle('hidden', !willOpen);
+    menu.classList.toggle('is-open', willOpen);
     toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    menu.setAttribute('aria-hidden', willOpen ? 'false' : 'true');
+    backdrop?.classList.toggle('active', willOpen);
+    document.body.classList.toggle('app-menu-open', willOpen);
 }
 
 function prefillCustomerDetails() {
@@ -172,6 +213,10 @@ function buildCheckoutReturnUrl() {
     return `${url.pathname}${url.search}${url.hash}`;
 }
 
+function buildCurrentPageReturnUrl() {
+    return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
 function handlePostLoginCheckoutReturn() {
     const params = new URLSearchParams(window.location.search);
     const shouldResumeCheckout = params.get('openCart') === '1' || params.get('checkout') === '1';
@@ -190,7 +235,7 @@ function handlePostLoginCheckoutReturn() {
         return;
     }
 
-    openModal('cartModal');
+    openCart();
     prefillCustomerDetails();
     showToast(
         cart.isEmpty()
@@ -236,33 +281,107 @@ function closeAllAuthModals() {
 async function syncAuthState() {
     await updateAuthUI();
     prefillCustomerDetails();
+    syncMobileDock();
+}
+
+function setActiveDockSection(section = 'home') {
+    activeDockSection = section;
+    document.querySelectorAll('[data-dock-link]').forEach((link) => {
+        const isActive = link.dataset.section === section;
+        link.classList.toggle('is-active', isActive);
+        if (isActive) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+}
+
+function syncMobileDock() {
+    const user = getCurrentUser();
+    const accountButton = byId('mobileDockAccountBtn');
+    const accountIcon = byId('mobileDockAccountIcon');
+    const accountLabel = byId('mobileDockAccountLabel');
+
+    if (accountButton) {
+        accountButton.dataset.authAction = user ? 'open-profile' : 'open-login';
+        accountButton.setAttribute('aria-label', user ? 'Open account details' : 'Sign in or create an account');
+        accountButton.classList.toggle('is-logged-in', !!user);
+    }
+
+    if (accountIcon) {
+        accountIcon.className = user
+            ? 'fa-solid fa-user mobile-bottom-nav__icon'
+            : 'fa-regular fa-user mobile-bottom-nav__icon';
+    }
+
+    if (accountLabel) {
+        accountLabel.textContent = user ? 'You' : 'Login';
+    }
+
+    setActiveDockSection(activeDockSection);
+}
+
+function openCart() {
+    toggleMobileMenu(false);
+    openModal('cartModal');
+    prefillCustomerDetails();
+}
+
+function focusProfileModalSection(section = 'top') {
+    const modalContent = byId('profileModal')?.querySelector('.modal-content');
+    const ordersSection = byId('profileOrders');
+    if (!modalContent) return;
+
+    window.setTimeout(() => {
+        if (section === 'orders' && ordersSection) {
+            const offset = Math.max(0, ordersSection.offsetTop - 24);
+            modalContent.scrollTo({ top: offset, behavior: 'smooth' });
+            return;
+        }
+
+        modalContent.scrollTo({ top: 0, behavior: 'auto' });
+    }, 60);
+}
+
+async function openProfileModal(section = 'top') {
+    setFormMessage('profileFormMessage');
+    await loadProfileIntoModal();
+    openModal('profileModal');
+    focusProfileModalSection(section);
 }
 
 async function handleAuthAction(action) {
     switch (action) {
         case 'open-login':
-            setFormMessage('loginFormMessage');
-            openModal('loginModal');
+            redirectToLogin({ returnTo: buildCurrentPageReturnUrl() });
             break;
         case 'open-register':
-            setFormMessage('registerFormMessage');
-            openModal('registerModal');
+            redirectToSignup({ returnTo: buildCurrentPageReturnUrl() });
             break;
         case 'open-profile':
             try {
-                setFormMessage('profileFormMessage');
-                await loadProfileIntoModal();
-                openModal('profileModal');
+                await openProfileModal('top');
             } catch (error) {
                 showToast(error.message || 'Please login again to view your profile.', 'error');
                 await logoutUser({ redirectAfterLogout: false });
-                openModal('loginModal');
+                redirectToLogin({ returnTo: buildCurrentPageReturnUrl() });
+            }
+            break;
+        case 'open-orders':
+            try {
+                await openProfileModal('orders');
+            } catch (error) {
+                showToast(error.message || 'Please login again to view your profile.', 'error');
+                await logoutUser({ redirectAfterLogout: false });
+                redirectToLogin({ returnTo: buildCurrentPageReturnUrl() });
             }
             break;
         case 'logout':
             await logoutUser({ redirectAfterLogout: false });
             closeAllAuthModals();
             prefillCustomerDetails();
+            syncMobileDock();
             showToast('You have been logged out.', 'info');
             break;
         default:
@@ -277,6 +396,9 @@ function bindAuthTriggers() {
             const trigger = event.target.closest('[data-auth-action]');
             if (!trigger) return;
             event.preventDefault();
+            if (container.id === 'authAreaMobile') {
+                toggleMobileMenu(false);
+            }
             await handleAuthAction(trigger.dataset.authAction);
         });
     });
@@ -343,6 +465,14 @@ function bindNavigation() {
         link.addEventListener('click', () => toggleMobileMenu(false));
     });
 
+    byId('mobileMenuBackdrop')?.addEventListener('click', () => toggleMobileMenu(false));
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 768) {
+            toggleMobileMenu(false);
+        }
+    });
+
     const backToTop = byId('backToTop');
     if (backToTop) {
         window.addEventListener('scroll', () => {
@@ -361,6 +491,45 @@ function bindNavigation() {
             }
         });
     });
+
+    byId('mobileDockCartBtn')?.addEventListener('click', () => {
+        openCart();
+    });
+
+    byId('mobileDockAccountBtn')?.addEventListener('click', async (event) => {
+        event.preventDefault();
+        const action = event.currentTarget?.dataset?.authAction || 'open-login';
+        await handleAuthAction(action);
+    });
+
+    document.querySelectorAll('[data-dock-link]').forEach((link) => {
+        link.addEventListener('click', () => {
+            const section = link.dataset.section || 'home';
+            setActiveDockSection(section);
+        });
+    });
+
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+            const visible = entries
+                .filter((entry) => entry.isIntersecting)
+                .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+
+            if (visible?.target?.id) {
+                setActiveDockSection(visible.target.id);
+            }
+        }, {
+            threshold: [0.35, 0.55, 0.75],
+            rootMargin: '-20% 0px -45% 0px'
+        });
+
+        ['home', 'products', 'categories', 'contact'].forEach((sectionId) => {
+            const section = byId(sectionId);
+            if (section) {
+                observer.observe(section);
+            }
+        });
+    }
 }
 
 async function handleLoginSubmit(event) {
@@ -420,11 +589,12 @@ async function handleSendOtp() {
         }
 
         const result = await userApi.requestEmailOtp(email);
+        const otpDispatch = getOtpDispatchState(result);
         registerState.otpEmail = email;
         registerState.otpRequested = true;
         registerState.otpVerified = false;
         syncRegisterVerificationUi();
-        setFormMessage('registerFormMessage', result?.message || 'OTP sent to your email.', 'success');
+        setFormMessage('registerFormMessage', otpDispatch.message, otpDispatch.deliverySent ? 'success' : 'warning');
     } catch (error) {
         setFormMessage('registerFormMessage', error.message || 'Unable to send OTP right now.', 'error');
     } finally {
@@ -628,7 +798,8 @@ async function handleProfileEmailVerification() {
 
     try {
         const result = await userApi.requestEmailOtp(email);
-        showToast(result?.message || 'Verification OTP sent to your email.', 'success');
+        const otpDispatch = getOtpDispatchState(result, 'Verification OTP sent to your email.');
+        showToast(otpDispatch.message, otpDispatch.toastType);
     } catch (error) {
         showToast(error.message || 'Unable to send verification email.', 'error');
     }
@@ -652,6 +823,7 @@ function syncCartUi() {
     const items = cart.getItems();
     const headerCartCount = byId('headerCartCount');
     const cartItemCount = byId('cartItemCount');
+    const mobileDockCartCount = byId('mobileDockCartCount');
     const cartItemsList = byId('cartItemsList');
     const emptyCartMessage = byId('emptyCartMessage');
     const cartSummarySection = byId('cartSummarySection');
@@ -672,6 +844,11 @@ function syncCartUi() {
         cartItemCount.textContent = `${itemCount} item${itemCount === 1 ? '' : 's'}`;
     }
 
+    if (mobileDockCartCount) {
+        mobileDockCartCount.textContent = String(itemCount);
+        mobileDockCartCount.classList.toggle('hidden', itemCount === 0);
+    }
+
     if (!cartItemsList) return;
 
     if (items.length === 0) {
@@ -690,9 +867,9 @@ function syncCartUi() {
         return `
             <article class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm" data-cart-id="${item.id}">
                 <div class="flex gap-4">
-                    <img src="${item.image || 'https://placehold.co/120x120?text=Item'}" alt="${item.name}"
+                    <img src="${item.image || '/assets/images/placeholder-product.svg'}" alt="${item.name}"
                         class="h-20 w-20 rounded-2xl object-cover"
-                        onerror="this.src='https://placehold.co/120x120?text=Item'">
+                        onerror="this.src='/assets/images/placeholder-product.svg'">
                     <div class="flex min-w-0 flex-1 flex-col gap-3">
                         <div class="flex items-start justify-between gap-3">
                             <div>
@@ -864,7 +1041,11 @@ async function handleWhatsAppOrder() {
         });
 
         const url = `https://wa.me/${storeConfig.whatsappPhone || DEFAULT_STORE_CONFIG.whatsappPhone}?text=${encodeURIComponent(message)}`;
-        window.open(url, '_blank', 'noopener,noreferrer');
+        if (window.mobileAppShell?.openExternalUrl) {
+            await window.mobileAppShell.openExternalUrl(url);
+        } else {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
         cart.clear();
         const couponInput = byId('couponCode');
         if (couponInput) {
@@ -880,8 +1061,8 @@ async function handleWhatsAppOrder() {
 }
 
 function bindCartAndCheckout() {
-    byId('headerCartBtn')?.addEventListener('click', () => openModal('cartModal'));
-    byId('heroCartBtn')?.addEventListener('click', () => openModal('cartModal'));
+    byId('headerCartBtn')?.addEventListener('click', openCart);
+    byId('heroCartBtn')?.addEventListener('click', openCart);
     byId('cartItemsList')?.addEventListener('click', handleCartActions);
     byId('applyCouponBtn')?.addEventListener('click', () => {
         handleCouponApply().catch((error) => {
@@ -932,5 +1113,6 @@ export async function initHomePageController() {
     await loadStoreSettings();
     await syncAuthState();
     syncCartUi();
+    window.addEventListener('auth:changed', syncMobileDock);
     handlePostLoginCheckoutReturn();
 }

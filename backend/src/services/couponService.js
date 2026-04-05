@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const jsonDataService = require('./jsonDataService');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 
 const jsonCouponsDB = jsonDataService.coupons;
 let jsonCouponsReadyPromise = null;
@@ -12,24 +13,6 @@ function createHttpError(statusCode, message) {
 
 const normalizeBoolean = (value) => value === true || value === 1 || value === '1' || value === 'true';
 
-const isDbUnavailable = (error) => {
-  const message = String(error?.message || '').toLowerCase();
-  const code = String(error?.code || '').toLowerCase();
-
-  return (
-    code === 'etimedout' ||
-    code === 'econnrefused' ||
-    code === 'ehostunreach' ||
-    code === 'enotfound' ||
-    code === 'er_no_such_table' ||
-    message.includes('timeout') ||
-    message.includes('connection') ||
-    message.includes('pool is closed') ||
-    message.includes('too many connections') ||
-    message.includes("doesn't exist")
-  );
-};
-
 async function ensureJsonCouponsReady() {
   if (!jsonCouponsReadyPromise) {
     jsonCouponsReadyPromise = jsonCouponsDB.init().catch((error) => {
@@ -41,8 +24,66 @@ async function ensureJsonCouponsReady() {
   await jsonCouponsReadyPromise;
 }
 
+async function runShadowWrite(label, writer) {
+  try {
+    return await writer();
+  } catch (error) {
+    console.warn(`[Coupons] Shadow sync skipped for ${label}: ${error.message}`);
+    return null;
+  }
+}
+
+async function upsertJsonCouponShadow(couponRecord = {}) {
+  await ensureJsonCouponsReady();
+
+  const desiredId = String(couponRecord?.id ?? '').trim();
+  const couponCode = String(couponRecord?.code || '').trim().toUpperCase();
+  const existing = jsonCouponsDB.findOneWhere((entry) => {
+    const matchesId = desiredId && String(entry?.id ?? '') === desiredId;
+    const matchesCode = couponCode && String(entry?.code || '').trim().toUpperCase() === couponCode;
+    return matchesId || matchesCode;
+  });
+
+  const nextRecord = {
+    ...(existing || {}),
+    ...couponRecord,
+    ...(desiredId ? { id: couponRecord.id } : {}),
+    ...(couponCode ? { code: couponCode } : {}),
+    created_at: couponRecord.created_at || couponRecord.createdAt || existing?.created_at || existing?.createdAt || new Date().toISOString(),
+    updated_at: couponRecord.updated_at || couponRecord.updatedAt || new Date().toISOString()
+  };
+
+  if (existing) {
+    return jsonCouponsDB.update(existing.id, nextRecord);
+  }
+
+  const created = await jsonCouponsDB.create(nextRecord);
+  const needsIdentityFix = (
+    (desiredId && String(created?.id ?? '') !== desiredId) ||
+    created?.created_at !== nextRecord.created_at ||
+    created?.updated_at !== nextRecord.updated_at
+  );
+
+  if (!needsIdentityFix) {
+    return created;
+  }
+
+  return jsonCouponsDB.update(created.id, nextRecord);
+}
+
+async function removeJsonCouponShadow(couponId) {
+  await ensureJsonCouponsReady();
+  const existing = jsonCouponsDB.findOneWhere((entry) => String(entry?.id ?? '') === String(couponId || '').trim());
+  if (!existing) {
+    return false;
+  }
+
+  await jsonCouponsDB.delete(existing.id);
+  return true;
+}
+
 async function withCouponFallback(primaryAction, fallbackAction) {
-  if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+  if (!(await ensureDatabaseAvailability(db))) {
     await ensureJsonCouponsReady();
     return fallbackAction();
   }
@@ -355,7 +396,9 @@ async function saveCoupon(payload, couponId = null) {
           couponId
         ]
       );
-      return getCouponById(couponId);
+      const updatedCoupon = await getCouponById(couponId);
+      await runShadowWrite('coupon save', () => upsertJsonCouponShadow(updatedCoupon));
+      return updatedCoupon;
     }
 
     const [result] = await db.execute(
@@ -371,7 +414,9 @@ async function saveCoupon(payload, couponId = null) {
         normalizedPayload.is_active
       ]
     );
-    return getCouponById(result.insertId);
+    const createdCoupon = await getCouponById(result.insertId);
+    await runShadowWrite('coupon save', () => upsertJsonCouponShadow(createdCoupon));
+    return createdCoupon;
   }, async () => {
     if (couponId) {
       const existing = await getCouponById(couponId);
@@ -412,7 +457,9 @@ async function updateCouponStatus(couponId, isActive) {
   const nextActive = normalizeBoolean(isActive);
   const updated = await withCouponFallback(async () => {
     await db.execute('UPDATE coupons SET is_active = ? WHERE id = ?', [nextActive, couponId]);
-    return getCouponById(couponId);
+    const updatedCoupon = await getCouponById(couponId);
+    await runShadowWrite('coupon status', () => upsertJsonCouponShadow(updatedCoupon));
+    return updatedCoupon;
   }, async () => {
     await jsonCouponsDB.update(existing.id, { is_active: nextActive });
     return getCouponById(existing.id);
@@ -429,6 +476,7 @@ async function deleteCoupon(couponId) {
 
   await withCouponFallback(async () => {
     await db.execute('DELETE FROM coupons WHERE id = ?', [couponId]);
+    await runShadowWrite('coupon delete', () => removeJsonCouponShadow(couponId));
   }, async () => {
     await jsonCouponsDB.delete(existing.id);
   });
@@ -472,6 +520,11 @@ async function incrementCouponUsage(couponIdOrCode) {
   const nextUsage = Number(resolvedCoupon.usage_count || 0) + 1;
   await withCouponFallback(async () => {
     await db.execute('UPDATE coupons SET usage_count = ? WHERE id = ?', [nextUsage, resolvedCoupon.id]);
+    await runShadowWrite('coupon usage', () => upsertJsonCouponShadow({
+      ...resolvedCoupon,
+      usage_count: nextUsage,
+      updated_at: new Date().toISOString()
+    }));
   }, async () => {
     await jsonCouponsDB.update(resolvedCoupon.id, { usage_count: nextUsage });
   });

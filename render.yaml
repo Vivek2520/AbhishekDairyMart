@@ -5,7 +5,7 @@
 services:
   # Backend API Service
   - type: web
-    name: abhishek-dairy-mart-backend
+    name: api-abhishekdairymart
     env: node
     rootDir: ./backend
     plan: starter
@@ -19,6 +19,8 @@ services:
         value: https://abhishek-dairy-mart.onrender.com,http://localhost:3000,https://your-custom-domain.com
       - key: PORT
         value: 10000
+      - key: DB_REQUIRED
+        value: "false"
 
     healthCheckPath: /api/health
     healthCheckTimeout: 30s

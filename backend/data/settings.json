@@ -1,0 +1,29 @@
+{
+  "id": "SET001",
+  "storeName": "Abhishek Dairy & General Store",
+  "storeEmail": "abhishekdairymart@gmail.com",
+  "storePhone": "7879355368",
+  "storeAddress": "Sai collage road dhoti",
+  "whatsappPhone": "7879355368",
+  "businessHours": "",
+  "currency": "INR",
+  "taxRate": 0,
+  "deliveryCharge": 39,
+  "minOrderAmount": 500,
+  "deliveryRadiusKm": 10,
+  "stockAlertThreshold": 10,
+  "paymentMethods": [
+    "cod",
+    "online"
+  ],
+  "notifications": {
+    "emailOnNewOrder": true,
+    "emailOnLowStock": true,
+    "emailOnNewUser": false,
+    "smsOnOrderStatus": false,
+    "stockAlertThreshold": 10
+  },
+  "twoFactorAuth": false,
+  "sessionTimeout": 3600,
+  "updatedAt": "2026-04-04T06:10:19.251Z"
+}

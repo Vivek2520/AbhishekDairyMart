@@ -2,7 +2,7 @@
   {
     "id": "ADM001",
     "email": "abhishekdairymart@gmail.com",
-    "password": "$2a$12$XldtR8nehn168VzwdzM5fuw2uo7ZzWpZo2ayAnEZKgo3t0MMc4aZy",
+    "password": "$2a$12$j4QKDIp86fKZ8YtR3F5roepHHNuPZsF0Yj7ejhTTAwBPSXX3iHoH.",
     "name": "Abhishek Admin",
     "role": "super_admin",
     "permissions": [

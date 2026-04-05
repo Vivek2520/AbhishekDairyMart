@@ -12,6 +12,7 @@ const { authenticateUser, authenticateAdmin } = require('../middleware/auth');
 const jsonDataService = require('../services/jsonDataService');
 const { readSettings } = require('../services/settingsStore');
 const { validateCoupon, incrementCouponUsage } = require('../services/couponService');
+const { ensureDatabaseAvailability, isDbUnavailable } = require('../utils/dbAvailability');
 
 const router = express.Router();
 const jsonOrdersDB = jsonDataService.orders;
@@ -31,24 +32,6 @@ const validateRequest = (req, res, next) => {
     next();
 };
 
-const isDbUnavailable = (error) => {
-    const message = String(error?.message || '').toLowerCase();
-    const code = String(error?.code || '').toLowerCase();
-
-    return (
-        code === 'etimedout' ||
-        code === 'econnrefused' ||
-        code === 'ehostunreach' ||
-        code === 'enotfound' ||
-        code === 'er_no_such_table' ||
-        message.includes('timeout') ||
-        message.includes('connection') ||
-        message.includes('pool is closed') ||
-        message.includes('too many connections') ||
-        message.includes("doesn't exist")
-    );
-};
-
 async function ensureJsonOrdersReady() {
     if (!jsonOrdersReadyPromise) {
         jsonOrdersReadyPromise = Promise.all([
@@ -64,7 +47,7 @@ async function ensureJsonOrdersReady() {
 }
 
 async function withOrderFallback(primaryAction, fallbackAction) {
-    if (typeof db.isDatabaseAvailable === 'function' && !db.isDatabaseAvailable()) {
+    if (!(await ensureDatabaseAvailability(db))) {
         await ensureJsonOrdersReady();
         return fallbackAction();
     }
@@ -79,6 +62,47 @@ async function withOrderFallback(primaryAction, fallbackAction) {
         await ensureJsonOrdersReady();
         return fallbackAction();
     }
+}
+
+async function runShadowWrite(label, writer) {
+    try {
+        return await writer();
+    } catch (error) {
+        console.warn(`[Orders] Shadow sync skipped for ${label}: ${error.message}`);
+        return null;
+    }
+}
+
+async function upsertJsonOrderShadow(orderRecord = {}) {
+    await ensureJsonOrdersReady();
+
+    const orderKey = String(orderRecord?.order_id || orderRecord?.orderId || '').trim();
+    if (!orderKey) {
+        return null;
+    }
+
+    const existing = jsonOrdersDB.findOneWhere((entry) =>
+        String(entry?.order_id || entry?.orderId || '').trim() === orderKey
+    );
+
+    const nextRecord = {
+        ...(existing || {}),
+        ...orderRecord,
+        order_id: orderKey,
+        created_at: orderRecord.created_at || orderRecord.createdAt || existing?.created_at || existing?.createdAt || new Date().toISOString(),
+        updated_at: orderRecord.updated_at || orderRecord.updatedAt || new Date().toISOString()
+    };
+
+    if (existing) {
+        return jsonOrdersDB.update(existing.id, nextRecord);
+    }
+
+    const created = await jsonOrdersDB.create(nextRecord);
+    if (created?.created_at === nextRecord.created_at && created?.updated_at === nextRecord.updated_at) {
+        return created;
+    }
+
+    return jsonOrdersDB.update(created.id, nextRecord);
 }
 
 function parseItems(value) {
@@ -306,10 +330,12 @@ router.post('/', authenticateUser, [
             }
 
             const {
+                subtotalAmount,
                 discountAmount,
                 shippingCharge,
                 totalAmount
             } = buildOrderAmounts(normalizedItems, checkoutConfig, couponResult);
+            const createdAt = new Date().toISOString();
 
             await db.execute(
                 `INSERT INTO orders (
@@ -376,6 +402,31 @@ router.post('/', authenticateUser, [
                 await incrementCouponUsage(couponResult.coupon.code);
             }
 
+            await runShadowWrite('order create', async () => {
+                await upsertJsonOrderShadow({
+                    order_id: orderId,
+                    user_id: customerUserId,
+                    customer_name: customerName,
+                    customer_phone: customerPhone,
+                    customer_email: resolvedCustomerEmail,
+                    delivery_address: deliveryAddress || null,
+                    items: normalizedItems,
+                    subtotal_amount: subtotalAmount,
+                    total_amount: totalAmount,
+                    discount_amount: discountAmount,
+                    tax_amount: 0,
+                    shipping_charge: shippingCharge,
+                    coupon_code: couponResult?.coupon?.code || null,
+                    payment_method: paymentMethod,
+                    order_status: 'pending',
+                    payment_status: 'pending',
+                    notes: notes || null,
+                    created_at: createdAt,
+                    updated_at: createdAt
+                });
+                await updateJsonProductStockFromItems(normalizedItems);
+            });
+
             return {
                 status: 201,
                 body: {
@@ -425,6 +476,7 @@ router.post('/', authenticateUser, [
             }
 
             const {
+                subtotalAmount,
                 discountAmount,
                 shippingCharge,
                 totalAmount
@@ -438,6 +490,7 @@ router.post('/', authenticateUser, [
                 customer_email: resolvedCustomerEmail,
                 delivery_address: deliveryAddress || null,
                 items: normalizedItems,
+                subtotal_amount: subtotalAmount,
                 total_amount: totalAmount,
                 discount_amount: discountAmount,
                 tax_amount: 0,
@@ -488,7 +541,7 @@ router.post('/', authenticateUser, [
  */
 router.get('/', authenticateAdmin, async (req, res) => {
     try {
-        const payload = await withOrderFallback(async () => {
+            const payload = await withOrderFallback(async () => {
             const { status, page = 1, limit = 20 } = req.query;
 
             let query = 'SELECT * FROM orders WHERE 1=1';
@@ -841,6 +894,12 @@ router.put('/:orderId(ORD[a-zA-Z0-9_-]+)/status', authenticateAdmin, [
             }
 
             await db.execute(`UPDATE orders SET ${updates.join(', ')} WHERE order_id = ?`, [...params, orderId]);
+            await runShadowWrite('order status', () => upsertJsonOrderShadow({
+                order_id: orderId,
+                ...(orderStatus ? { order_status: orderStatus } : {}),
+                ...(paymentStatus ? { payment_status: paymentStatus } : {}),
+                updated_at: new Date().toISOString()
+            }));
             return {
                 status: 200,
                 body: {
